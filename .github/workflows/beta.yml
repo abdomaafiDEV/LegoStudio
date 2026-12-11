@@ -17,6 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm install --no-save @oxlint/binding-linux-x64-gnu
       - run: npm run build --workspace=@lego-studio/core
       - run: npm run test --workspace=@lego-studio/core
       - run: npm run test --workspace=lego-studio-cli
@@ -28,6 +29,7 @@ jobs:
 
   windows-desktop:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,6 +46,7 @@ jobs:
 
   linux-desktop:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,6 +64,7 @@ jobs:
 
   macos-desktop:
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
