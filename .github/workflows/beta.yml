@@ -16,6 +16,7 @@ jobs:
           node-version: 25
           cache: npm
       - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm run build --workspace=@lego-studio/core
       - run: npm run test --workspace=@lego-studio/core
       - run: npm run test --workspace=lego-studio-cli

@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "npm run dev --workspace=lego-studio-web -- --host 127.0.0.1",
     "devUrl": "http://127.0.0.1:5173",
-    "beforeBuildCommand": "npm run build --workspace=lego-studio-web",
+    "beforeBuildCommand": "npm run build --workspace=@lego-studio/core && npm run build --workspace=lego-studio-web",
     "frontendDist": "../../web/dist"
   },
   "app": {
