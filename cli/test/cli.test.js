@@ -85,3 +85,13 @@ test('CLI renders a real MP4 frame sequence', async () => {
   assert.equal(JSON.parse(result.stdout).format, 'mp4')
   await rm(dir, { recursive: true, force: true })
 })
+
+test('CLI offline AI assistance updates a real project', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lego-ai-'))
+  const file = join(dir, 'ai.lego')
+  assert.equal(run('init', 'AI Test', '--file=' + file).status, 0)
+  const result = run('ai', 'assist', 'Create a sunset medieval village with a close camera', '--file=' + file, '--json')
+  assert.equal(result.status, 0)
+  assert.equal(JSON.parse(result.stdout).ok, true)
+  await rm(dir, { recursive: true, force: true })
+})

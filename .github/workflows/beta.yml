@@ -1,0 +1,75 @@
+name: LEGO Studio Beta QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace=@lego-studio/core
+      - run: npm run test --workspace=@lego-studio/core
+      - run: npm run test --workspace=lego-studio-cli
+      - run: npm run test --workspace=@lego-studio/mcp
+      - run: npm run lint --workspace=lego-studio-web
+      - run: npm run test --workspace=lego-studio-web
+      - run: npm run build --workspace=lego-studio-web
+      - run: npm audit --omit=dev
+
+  windows-desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build --workspace=lego-studio-desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-beta
+          path: desktop/src-tauri/target/release/bundle/
+
+  linux-desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - run: npm run build --workspace=lego-studio-desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-beta
+          path: desktop/src-tauri/target/release/bundle/
+
+  macos-desktop:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build --workspace=lego-studio-desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-beta
+          path: desktop/src-tauri/target/release/bundle/

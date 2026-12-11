@@ -14,6 +14,7 @@ test('MCP server handles initialize and project tools', async () => {
   server.stdout.on('data', (chunk) => responses.push(chunk))
   server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' }) + '\n')
   server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'create_project', arguments: { name: 'MCP Scene', path: file } } }) + '\n')
+  server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list' }) + '\n')
   await new Promise((resolve) => setTimeout(resolve, 350))
   server.kill()
   const text = responses.join('')

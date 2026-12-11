@@ -326,6 +326,8 @@ export function validateProject(value: unknown): LegoProject {
     if (!Array.isArray(brick.rotation) || brick.rotation.length !== 3 || !brick.rotation.every(Number.isFinite)) throw new Error(`Brick ${brick.id} has an invalid rotation`)
     if (!Array.isArray(brick.size) || brick.size.length !== 2 || !brick.size.every((n) => Number.isFinite(n) && n > 0)) throw new Error(`Brick ${brick.id} has an invalid size`)
   }
+  const brickIds = project.bricks.map((brick) => brick.id)
+  if (new Set(brickIds).size !== brickIds.length) throw new Error('Duplicate brick identifiers are not allowed')
 
   if (project.scenes !== undefined && !Array.isArray(project.scenes)) throw new Error('Project scenes must be an array')
   if (project.animations !== undefined && !Array.isArray(project.animations)) throw new Error('Project animations must be an array')

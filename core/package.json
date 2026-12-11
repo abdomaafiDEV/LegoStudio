@@ -8,13 +8,15 @@
     "./src": "./src/index.ts",
     "./animation": "./dist/animation.js",
     "./render": "./dist/render.js",
-    "./ai": "./dist/ai.js"
+    "./ai": "./dist/ai.js",
+    "./plugin": "./dist/plugin.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@types/node": "^24.10.1",
     "typescript": "~5.9.3",
     "vitest": "^4.1.12"
   }

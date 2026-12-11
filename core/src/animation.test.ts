@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { easeMode, evaluateAnimation, evaluateTrack, normalizeFrame } from './animation'
 import { createProject, createMinifigureRig } from './index'
+import { assistProject, OfflineSceneAdapter } from './ai'
 
 describe('shared animation engine', () => {
   it('evaluates deterministic interpolation', () => {
@@ -21,5 +22,13 @@ describe('shared animation engine', () => {
     expect(rig.bones.find((bone) => bone.id === 'head')?.parentId).toBe('torso')
     const project = { ...createProject('Animation'), animations: [{ id: 'clip', name: 'Move', fps: 24, durationFrames: 24, loop: false, keyframes: [], tracks: [{ id: 'track', targetId: 'brick-1', targetType: 'object' as const, property: 'position' as const, enabled: true, keyframes: [{ id: 'k', frame: 12, value: [2, 1, 0] as [number, number, number], interpolation: 'ease-in-out' as const }] }] }] }
     expect(evaluateAnimation(project, 12).values['brick-1'].position).toEqual([2, 1, 0])
+  })
+  it('provides provider-independent offline AI assistance', async () => {
+    const project = createProject('AI')
+    const result = await assistProject('Create a sunset medieval village with a close camera and walk animation', project, new OfflineSceneAdapter())
+    expect(result.ok).toBe(true)
+    expect(result.project.templateId).toBe('medieval-village')
+    expect(result.project.environment.background).toBe('#7a3d32')
+    expect(result.project.sequences.length).toBeGreaterThan(0)
   })
 })

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- Added provider-independent offline AI scene assistance and CLI workflow.
+- Expanded MCP tools for projects, bricks, materials, animation, cameras, lights, characters, and FFmpeg video.
+- Added permissioned plugin manifest/runtime test coverage.
+- Added crash-safe recovery snapshots and duplicate-ID/project validation.
+- Added cross-platform GitHub Actions build matrix for Windows, Linux, and macOS.
+- Updated GitHub-ready documentation and beta status.
+
 ## 0.1.0-beta.1 — Phase 4
 
 - Added `.lego` 1.2 animation, rig, character, sequence, and playback settings.

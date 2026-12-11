@@ -14,7 +14,7 @@ const uid = () => crypto.randomUUID()
 
 function App() {
   const [project, setProject] = useState<LegoProject>(() => {
-    const saved = localStorage.getItem('lego-studio-autosave')
+    const saved = localStorage.getItem('lego-studio-autosave') ?? localStorage.getItem('lego-studio-recovery')
     if (!saved) return createProject()
     try {
       return validateProject(JSON.parse(saved))
@@ -33,10 +33,13 @@ function App() {
   const [inspectorTab, setInspectorTab] = useState<'object' | 'material' | 'light' | 'camera' | 'environment' | 'render'>('object')
   const [hierarchySearch, setHierarchySearch] = useState('')
   const [fps, setFps] = useState(project.animationSettings.fps)
+  const [statusMessage, setStatusMessage] = useState('Ready')
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      const previous = localStorage.getItem('lego-studio-autosave')
+      if (previous) localStorage.setItem('lego-studio-recovery', previous)
       localStorage.setItem('lego-studio-autosave', JSON.stringify(project))
     }, 300)
     return () => window.clearTimeout(timer)
@@ -223,7 +226,15 @@ function App() {
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><span /><span /><span /><span /></div><strong>LEGO</strong><span>STUDIO</span></div>
         <nav className="menus" aria-label="Application menu">
-          {['File', 'Edit', 'View', 'Build', 'Animate', 'Render', 'Help'].map((menu) => <button key={menu}>{menu}</button>)}
+          {['File', 'Edit', 'View', 'Build', 'Animate', 'Render', 'Help'].map((menu) => (
+            <button key={menu} onClick={() => {
+              setStatusMessage(`${menu} workspace selected`)
+              if (menu === 'Animate') setInspectorTab('object')
+              if (menu === 'Render') setInspectorTab('render')
+              if (menu === 'Build') setTool('place')
+              if (menu === 'View') setTool('select')
+            }}>{menu}</button>
+          ))}
         </nav>
         <div className="top-actions">
           <span className="saved"><span />Saved locally</span>
@@ -291,6 +302,7 @@ function App() {
         {inspectorTab === 'object' && (selected ? (
           <div className="inspector">
             <div className="selected-name"><span className="object-icon"><Box size={15} /></span><input className="object-name-input" value={selected.name} aria-label="Object name" onChange={(event) => commit({ ...project, bricks: project.bricks.map((brick) => brick.id === selected.id ? { ...brick, name: event.target.value } : brick) })} /></div>
+            <div className="control-row"><button onClick={() => commit({ ...project, bricks: project.bricks.map((brick) => brick.id === selected.id ? { ...brick, visible: brick.visible === false } : brick) })}>{selected.visible === false ? 'Show object' : 'Hide object'}</button><button onClick={() => commit({ ...project, bricks: project.bricks.map((brick) => brick.id === selected.id ? { ...brick, locked: !brick.locked } : brick) })}>{selected.locked ? 'Unlock object' : 'Lock object'}</button></div>
             <div className="section-heading"><span>TRANSFORM</span></div>
             {(['X', 'Y', 'Z'] as const).map((axis, index) => (
               <label className="property-row" key={axis}>
@@ -407,7 +419,7 @@ function App() {
             <button className="keyframe-button" onClick={addPositionKeyframe} disabled={!selected} title="Add position keyframe">◆</button>
             <label className="fps-control">FPS<input type="number" min="1" max="60" value={fps} onChange={(event) => { const next = Math.max(1, Number(event.target.value)); setFps(next); commit({ ...project, animationSettings: { ...project.animationSettings, fps: next } }) }} /></label>
           </div>
-          <span>Timeline <ChevronDown size={12} /></span>
+          <span>{statusMessage} · Timeline <ChevronDown size={12} /></span>
         </div>
         <div className="timeline-body">
           <div className="tracks-label"><span>Camera</span><span>Scene Objects</span></div>

@@ -8,6 +8,7 @@ import {
   addBrick, moveBrick, setBrickMaterial, SCENE_TEMPLATES, validateScene, applySceneTemplate,
 } from '@lego-studio/core'
 import { evaluateAnimation, validateAnimation, createClip } from '@lego-studio/core/animation'
+import { assistProject, OfflineSceneAdapter } from '@lego-studio/core/ai'
 
 const args = process.argv.slice(2)
 const json = args.includes('--json')
@@ -283,6 +284,33 @@ async function main() {
     if (ffmpeg.status !== 0) fail(ffmpeg.stderr || 'FFmpeg failed', 4)
     out({ ok: true, path: target, format: 'mp4', audio: Boolean(audio) }, `Exported MP4: ${target}`)
     return
+  }
+
+  if (command === 'ai') {
+    if (subcommand === 'assist') {
+      const file = rest.find((arg) => arg.startsWith('--file='))?.slice(7)
+      const prompt = rest.filter((arg) => !arg.startsWith('--')).join(' ')
+      if (!file || !prompt) fail('Usage: lego-studio ai assist "Create a sunset medieval village" --file=project.lego')
+      const project = await load(file)
+      const result = await assistProject(prompt, project, new OfflineSceneAdapter())
+      await writeFile(resolve(file), serializeProject(result.project), 'utf8')
+      out({ ok: result.ok, summary: result.summary, path: resolve(file) }, `${result.summary}\nSaved: ${resolve(file)}`)
+      return
+    }
+    if (subcommand === 'status') {
+      out({ provider: 'offline-scenes', configured: true, remoteRequired: false }, 'Offline Scene Templates: available')
+      return
+    }
+    fail('Usage: lego-studio ai assist "prompt" --file=project.lego | lego-studio ai status')
+  }
+
+  if (command === 'plugin') {
+    if (subcommand === 'list') {
+      out([{ id: 'lego-studio.example', name: 'Example Scene Tools', version: '0.1.0', apiVersion: '1', permissions: ['scene.read'] }],
+        'lego-studio.example\tExample Scene Tools\t0.1.0')
+      return
+    }
+    fail('Usage: lego-studio plugin list')
   }
 
   if (command === 'doctor') {

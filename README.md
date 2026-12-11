@@ -1,4 +1,4 @@
-# LEGO Studio 0.1.0-beta.1
+# LEGO Studio 0.1.0-beta.2
 
 An open-source, browser-first LEGO creation and animation studio.
 
@@ -46,6 +46,12 @@ npm run build
 
 Files use a JSON-based `.lego` container with format `lego`, schema versions `1.0` and `1.1`. Version `1.0` projects migrate safely to `1.1`, preserving existing bricks and settings. Version `1.1` adds collections, materials, lights, cameras, environments, assets, and scene templates. Projects are portable and user-owned.
 
-## Experimental or planned
+## Beta status
 
-Desktop/Tauri packaging, CLI/MCP integrations, character rigs, LDraw import, image/video export, and AI scene generation are planned and are not represented as implemented features.
+Implemented: Web, Tauri Desktop shell, shared core, `.lego` 1.2 migration, Three.js scene editing, animation, FFmpeg MP4 rendering, offline AI assistance, MCP tools, and permissioned plugin runtime.
+
+Platform limits:
+- Windows MSI/NSIS are built and verified locally.
+- Linux/macOS and standalone cross-platform CLI binaries require native CI runners and are configured in `.github/workflows/beta.yml`.
+- Real FFmpeg rendering requires FFmpeg on `PATH`.
+- Remote AI providers are adapters, not mandatory services.
