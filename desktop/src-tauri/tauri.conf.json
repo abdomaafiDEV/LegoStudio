@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "LEGO Studio",
+  "version": "0.1.0",
+  "identifier": "org.legostudio.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev --workspace=lego-studio-web -- --host 127.0.0.1",
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeBuildCommand": "npm run build --workspace=lego-studio-web",
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "LEGO Studio",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 760,
+        "minHeight": 600,
+        "resizable": true,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data:; connect-src 'self' http://127.0.0.1:5173 ws://127.0.0.1:5173"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "fileAssociations": [
+      {
+        "ext": ["lego"],
+        "name": "LEGO Studio Project",
+        "description": "LEGO Studio project",
+        "role": "Editor",
+        "mimeType": "application/x-lego-studio"
+      }
+    ]
+  }
+}

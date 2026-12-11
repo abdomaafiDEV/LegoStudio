@@ -1,0 +1,18 @@
+{
+  "name": "lego-studio",
+  "version": "0.1.0-beta.1",
+  "private": true,
+  "workspaces": [
+    "core",
+    "web",
+    "cli",
+    "desktop",
+    "mcp"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@lego-studio/core && npm run build --workspace=lego-studio-web && npm run build --workspace=lego-studio-cli",
+    "test": "npm run test --workspace=@lego-studio/core && npm run test --workspace=lego-studio-web && npm run test --workspace=lego-studio-cli",
+    "web": "npm run dev --workspace=lego-studio-web",
+    "cli": "npm run start --workspace=lego-studio-cli"
+  }
+}

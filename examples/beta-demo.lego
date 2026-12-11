@@ -1,0 +1,223 @@
+{
+  "format": "lego",
+  "version": "1.2",
+  "name": "LEGO Studio Beta Scene",
+  "modifiedAt": "2026-12-11T20:29:58.670Z",
+  "bricks": [],
+  "scenes": [
+    {
+      "id": "scene-main",
+      "name": "Scene Collection",
+      "objects": [],
+      "environment": {
+        "background": "#17191d",
+        "fog": true
+      }
+    }
+  ],
+  "animations": [],
+  "assets": [],
+  "settings": {
+    "gridSize": 1,
+    "snapToGrid": true
+  },
+  "collections": [
+    {
+      "id": "collection-main",
+      "name": "Scene Collection",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "materials": [
+    {
+      "id": "mat-classic",
+      "name": "Classic Plastic",
+      "baseColor": "#e53935",
+      "roughness": 0.32,
+      "metalness": 0,
+      "opacity": 1,
+      "emissive": "#000000",
+      "transparent": false,
+      "preset": "classic-plastic"
+    },
+    {
+      "id": "mat-glossy",
+      "name": "Glossy Plastic",
+      "baseColor": "#1976d2",
+      "roughness": 0.12,
+      "metalness": 0.08,
+      "opacity": 1,
+      "emissive": "#000000",
+      "transparent": false,
+      "preset": "glossy-plastic"
+    },
+    {
+      "id": "mat-matte",
+      "name": "Matte Plastic",
+      "baseColor": "#43a047",
+      "roughness": 0.78,
+      "metalness": 0,
+      "opacity": 1,
+      "emissive": "#000000",
+      "transparent": false,
+      "preset": "matte-plastic"
+    },
+    {
+      "id": "mat-transparent",
+      "name": "Transparent LEGO",
+      "baseColor": "#77bdfb",
+      "roughness": 0.12,
+      "metalness": 0,
+      "opacity": 0.42,
+      "emissive": "#000000",
+      "transparent": true,
+      "preset": "transparent"
+    },
+    {
+      "id": "mat-metallic",
+      "name": "Metallic LEGO",
+      "baseColor": "#aeb4ba",
+      "roughness": 0.22,
+      "metalness": 0.85,
+      "opacity": 1,
+      "emissive": "#000000",
+      "transparent": false,
+      "preset": "metallic"
+    },
+    {
+      "id": "mat-rubber",
+      "name": "Rubber",
+      "baseColor": "#202225",
+      "roughness": 0.92,
+      "metalness": 0,
+      "opacity": 1,
+      "emissive": "#000000",
+      "transparent": false,
+      "preset": "rubber"
+    },
+    {
+      "id": "mat-glass",
+      "name": "Glass-like",
+      "baseColor": "#d8f2ff",
+      "roughness": 0.05,
+      "metalness": 0,
+      "opacity": 0.22,
+      "emissive": "#000000",
+      "transparent": true,
+      "preset": "glass"
+    }
+  ],
+  "lights": [
+    {
+      "id": "light-key",
+      "name": "Key Light",
+      "type": "directional",
+      "position": [
+        8,
+        15,
+        10
+      ],
+      "rotation": [
+        -35,
+        35,
+        0
+      ],
+      "color": "#fff4df",
+      "intensity": 3,
+      "range": 30,
+      "angle": 45,
+      "castShadow": true,
+      "visible": true
+    },
+    {
+      "id": "light-fill",
+      "name": "Ambient Light",
+      "type": "hemisphere",
+      "position": [
+        0,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#cbdcff",
+      "intensity": 1.8,
+      "range": 30,
+      "angle": 180,
+      "castShadow": false,
+      "visible": true
+    }
+  ],
+  "cameras": [
+    {
+      "id": "camera-main",
+      "name": "Perspective Camera",
+      "type": "perspective",
+      "position": [
+        11,
+        9,
+        14
+      ],
+      "target": [
+        0,
+        1.5,
+        0
+      ],
+      "fov": 42,
+      "near": 0.1,
+      "far": 100,
+      "active": true
+    }
+  ],
+  "environment": {
+    "background": "#17191d",
+    "gradient": [
+      "#8fb8d8",
+      "#d9b987"
+    ],
+    "ground": {
+      "size": 32,
+      "color": "#24282e",
+      "grid": true,
+      "gridScale": 1,
+      "roughness": 0.88,
+      "reflection": false
+    },
+    "fog": {
+      "enabled": true,
+      "near": 28,
+      "far": 52,
+      "color": "#17191d"
+    },
+    "skyPreset": "blue-sky",
+    "ambientIntensity": 1.8
+  },
+  "assetLibrary": [],
+  "characters": [],
+  "sequences": [],
+  "animationSettings": {
+    "fps": 24,
+    "durationFrames": 120,
+    "playbackSpeed": 1,
+    "loop": true,
+    "reverse": false
+  },
+  "renderSettings": {
+    "preset": "1080p",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "startFrame": 0,
+    "endFrame": 120,
+    "aspectRatio": "16:9",
+    "samples": 1,
+    "shadows": true,
+    "motionBlur": false,
+    "depthOfField": false,
+    "format": "mp4"
+  }
+}

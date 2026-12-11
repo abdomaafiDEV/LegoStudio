@@ -1,0 +1,302 @@
+#!/usr/bin/env node
+import { readFile, writeFile, mkdir, access } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { resolve, extname, join } from 'node:path'
+import {
+  BRICK_LIBRARY, createProject, parseProject, serializeProject,
+  addBrick, moveBrick, setBrickMaterial, SCENE_TEMPLATES, validateScene, applySceneTemplate,
+} from '@lego-studio/core'
+import { evaluateAnimation, validateAnimation, createClip } from '@lego-studio/core/animation'
+
+const args = process.argv.slice(2)
+const json = args.includes('--json')
+const clean = args.filter((arg) => arg !== '--json')
+const [command, subcommand, ...rest] = clean
+
+function out(value: unknown, human: string) {
+  process.stdout.write(json ? `${JSON.stringify(value, null, 2)}\n` : `${human}\n`)
+}
+function fail(message: string, code = 1): never {
+  if (json) process.stderr.write(`${JSON.stringify({ ok: false, error: message })}\n`)
+  else process.stderr.write(`Error: ${message}\n`)
+  process.exit(code)
+}
+
+async function exists(path: string) {
+  try { await access(path, constants.F_OK); return true } catch { return false }
+}
+async function load(path: string) {
+  try { return parseProject(await readFile(resolve(path), 'utf8')) }
+  catch (error) { fail(error instanceof Error ? error.message : `Cannot read ${path}`, 2) }
+}
+
+async function main() {
+  if (!command || command === 'help' || command === '--help') {
+    out({ commands: ['init', 'open', 'inspect', 'validate', 'export', 'bricks', 'project', 'doctor'] },
+      'lego-studio commands: init, open, inspect, validate, export, bricks list/search, project info, doctor')
+    return
+  }
+
+  if (command === 'init') {
+    const name = subcommand || 'Untitled Scene'
+    const file = rest.find((arg) => arg.startsWith('--file='))?.slice(7) || `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.lego`
+    if (await exists(file)) fail(`File already exists: ${file}`, 3)
+    await writeFile(resolve(file), serializeProject(createProject(name)), 'utf8')
+    out({ ok: true, path: resolve(file) }, `Initialized project: ${resolve(file)}`)
+    return
+  }
+
+  if (command === 'open') {
+    const project = await load(subcommand)
+    out({ ok: true, name: project.name, bricks: project.bricks.length, path: resolve(subcommand) },
+      `Opened ${project.name} (${project.bricks.length} bricks)`)
+    return
+  }
+
+  if (command === 'inspect' || command === 'project' && subcommand === 'info') {
+    const file = command === 'inspect' ? subcommand : rest[0]
+    if (!file) fail('A .lego project file is required')
+    const project = await load(file)
+    out(project, `${project.name}\nVersion: ${project.version}\nBricks: ${project.bricks.length}\nScenes: ${project.scenes.length}\nAnimations: ${project.animations.length}`)
+    return
+  }
+
+  if (command === 'validate') {
+    if (!subcommand) fail('A .lego project file is required')
+    try {
+      const project = await load(subcommand)
+      out({ ok: true, path: resolve(subcommand), bricks: project.bricks.length }, `Valid LEGO project: ${resolve(subcommand)} (${project.bricks.length} bricks)`)
+    } catch (error) {
+      fail(error instanceof Error ? error.message : 'Validation failed')
+    }
+    return
+  }
+
+  if (command === 'export') {
+    if (!subcommand) fail('Usage: lego-studio export scene.lego --format json')
+    const project = await load(subcommand)
+    const formatArg = rest.find((arg) => arg.startsWith('--format='))?.split('=')[1] || 'json'
+    if (formatArg !== 'json') fail(`Unsupported export format: ${formatArg}. Supported format: json`, 4)
+    const output = rest.find((arg) => arg.startsWith('--output='))?.slice(9)
+    const target = output || subcommand.replace(/\.lego$/i, '.json')
+    await mkdir(resolve(target, '..'), { recursive: true }).catch(() => undefined)
+    await writeFile(resolve(target), serializeProject(project), 'utf8')
+    out({ ok: true, format: 'json', path: resolve(target) }, `Exported JSON: ${resolve(target)}`)
+    return
+  }
+
+  if (command === 'bricks') {
+    if (subcommand === 'list') {
+      out(BRICK_LIBRARY.map(({ id, name, type, size, color }) => ({ id, name, type, size, color })),
+        BRICK_LIBRARY.map((brick) => `${brick.id}\t${brick.name}\t${brick.size[0]}x${brick.size[1]}`).join('\n'))
+      return
+    }
+    if (subcommand === 'search') {
+      const query = rest.join(' ').toLowerCase()
+      const matches = BRICK_LIBRARY.filter((brick) => brick.name.toLowerCase().includes(query) || brick.id.includes(query))
+      out(matches, matches.map((brick) => `${brick.id}\t${brick.name}`).join('\n') || 'No bricks found')
+      return
+    }
+    fail('Usage: lego-studio bricks list | lego-studio bricks search "2x4"')
+  }
+
+  if (command === 'scene') {
+    if (subcommand === 'list') {
+      const file = rest[0]
+      if (!file) fail('Usage: lego-studio scene list project.lego')
+      const project = await load(file)
+      out(project.scenes, project.scenes.map((scene) => `${scene.id}\t${scene.name}\t${scene.objects.length} objects`).join('\n'))
+      return
+    }
+    if (subcommand === 'create') {
+      const file = rest.find((arg) => arg.startsWith('--file='))?.slice(7)
+      if (!file) fail('Usage: lego-studio scene create "Name" --file=project.lego')
+      const project = await load(file)
+      const name = rest.filter((arg) => !arg.startsWith('--'))[0] || 'New Scene'
+      const scene = { id: `scene-${project.scenes.length + 1}`, name, objects: [], environment: { background: project.environment.background, fog: project.environment.fog.enabled } }
+      const next = { ...project, scenes: [...project.scenes, scene], modifiedAt: new Date().toISOString() }
+      await writeFile(resolve(file), serializeProject(next), 'utf8')
+      out(scene, `Created scene "${name}" in ${resolve(file)}`)
+      return
+    }
+    if (subcommand === 'inspect') {
+      const file = rest[0]
+      if (!file) fail('Usage: lego-studio scene inspect project.lego')
+      const project = await load(file)
+      out(project.scenes, project.scenes.map((scene) => `${scene.id}\t${scene.name}\t${scene.objects.length} objects`).join('\n'))
+      return
+    }
+    if (subcommand === 'validate') {
+      const file = rest[0]
+      if (!file) fail('Usage: lego-studio scene validate project.lego')
+      const project = await load(file)
+      const issues = validateScene(project)
+      const hasErrors = issues.some((issue) => issue.severity === 'error')
+      out({ ok: !hasErrors, issues }, hasErrors ? `Scene validation found ${issues.length} issue(s)` : `Scene valid${issues.length ? ` with ${issues.length} warning(s)` : ''}`)
+      if (hasErrors) process.exitCode = 1
+      return
+    }
+    if (subcommand === 'export') {
+      const file = rest[0]
+      const output = rest.find((arg) => arg.startsWith('--output='))?.slice(9)
+      if (!file) fail('Usage: lego-studio scene export project.lego --output=scene.json')
+      const project = await load(file)
+      const target = output || file.replace(/\.lego$/i, '.scene.json')
+      await writeFile(resolve(target), JSON.stringify({ format: 'lego-scene', version: '1.1', name: project.name, scenes: project.scenes, materials: project.materials, lights: project.lights, cameras: project.cameras, environment: project.environment }, null, 2), 'utf8')
+      out({ ok: true, path: resolve(target) }, `Exported scene data: ${resolve(target)}`)
+      return
+    }
+    if (subcommand === 'template' && rest[0] === 'list') {
+      out(SCENE_TEMPLATES, SCENE_TEMPLATES.map((template) => `${template.id}\t${template.name}`).join('\n'))
+      return
+    }
+    if (subcommand === 'template' && rest[0] === 'apply') {
+      const templateId = rest[1]
+      const file = rest.find((arg) => arg.startsWith('--file='))?.slice(7)
+      if (!templateId || !file) fail('Usage: lego-studio scene template apply <template-id> --file=project.lego')
+      const project = await load(file)
+      const next = applySceneTemplate(project, templateId)
+      await writeFile(resolve(file), serializeProject(next), 'utf8')
+      out({ ok: true, templateId, path: resolve(file) }, `Applied template "${templateId}" to ${resolve(file)}`)
+      return
+    }
+    fail('Usage: lego-studio scene list|create|inspect|validate|export|template list')
+  }
+
+  if (command === 'scene' && subcommand === 'template') {
+    // retained as a separate guard for template operations
+  }
+
+  if (command === 'animation') {
+    if (subcommand === 'list') {
+      const file = rest[0]
+      if (!file) fail('Usage: lego-studio animation list project.lego')
+      const project = await load(file)
+      out(project.animations, project.animations.map((clip) => `${clip.id}\t${clip.name}\t${clip.durationFrames} frames\t${clip.fps} fps`).join('\n'))
+      return
+    }
+    if (subcommand === 'inspect') {
+      const file = rest[0]
+      if (!file) fail('Usage: lego-studio animation inspect project.lego')
+      const project = await load(file)
+      out(project.animations, project.animations.map((clip) => `${clip.name}: ${clip.tracks.length} tracks, ${clip.durationFrames} frames`).join('\n'))
+      return
+    }
+    if (subcommand === 'create') {
+      const file = rest.find((arg) => arg.startsWith('--file='))?.slice(7)
+      const name = rest.find((arg) => arg.startsWith('--name='))?.slice(7) || 'New Animation'
+      const target = rest.find((arg) => arg.startsWith('--target='))?.slice(9) || 'scene'
+      if (!file) fail('Usage: lego-studio animation create --file=project.lego --name=Walk --target=object')
+      const project = await load(file)
+      const clip = createClip(name, target)
+      const next = { ...project, animations: [...project.animations, clip], modifiedAt: new Date().toISOString() }
+      await writeFile(resolve(file), serializeProject(next), 'utf8')
+      out(clip, `Created animation "${name}" in ${resolve(file)}`)
+      return
+    }
+    if (subcommand === 'validate') {
+      const file = rest[0]
+      if (!file) fail('Usage: lego-studio animation validate project.lego')
+      const project = await load(file)
+      const issues = validateAnimation(project)
+      out({ ok: issues.length === 0, issues }, issues.length ? issues.join('\n') : 'Animation data valid')
+      if (issues.length) process.exitCode = 1
+      return
+    }
+    if (subcommand === 'export') {
+      const file = rest[0]
+      const output = rest.find((arg) => arg.startsWith('--output='))?.slice(9)
+      if (!file) fail('Usage: lego-studio animation export project.lego --output=animations.json')
+      const project = await load(file)
+      const target = output || file.replace(/\.lego$/i, '.animations.json')
+      await writeFile(resolve(target), JSON.stringify({ format: 'lego-animation', version: '1.2', animations: project.animations, characters: project.characters, sequences: project.sequences, settings: project.animationSettings }, null, 2), 'utf8')
+      out({ ok: true, path: resolve(target) }, `Exported animations: ${resolve(target)}`)
+      return
+    }
+    if (subcommand === 'render-preview') {
+      const file = rest[0]
+      const frameArg = rest.find((arg) => arg.startsWith('--frame='))?.slice(8)
+      if (!file) fail('Usage: lego-studio animation render-preview project.lego --frame=24')
+      const project = await load(file)
+      const state = evaluateAnimation(project, Number(frameArg ?? 0))
+      out(state, `Frame ${state.frame} at ${state.time.toFixed(3)} seconds`)
+      return
+    }
+    fail('Usage: lego-studio animation list|inspect|create|validate|export|render-preview')
+  }
+
+  if (command === 'render') {
+    const file = subcommand
+    if (!file) fail('Usage: lego-studio render project.lego --output=frames --frames=24')
+    const project = await load(file)
+    const output = rest.find((arg) => arg.startsWith('--output='))?.slice(9) || 'render'
+    const frameCount = Number(rest.find((arg) => arg.startsWith('--frames='))?.slice(9) || 24)
+    if (!Number.isInteger(frameCount) || frameCount < 1 || frameCount > 600) fail('Frames must be an integer between 1 and 600', 4)
+    await mkdir(resolve(output), { recursive: true })
+    const width = project.renderSettings.width > 1280 ? 1280 : project.renderSettings.width
+    const height = project.renderSettings.height > 720 ? 720 : project.renderSettings.height
+    for (let frame = 0; frame < frameCount; frame++) {
+      const pixels = Buffer.alloc(width * height * 3)
+      const background = project.environment.background.match(/^#[0-9a-f]{6}$/i) ? project.environment.background : '#17191d'
+      const r = parseInt(background.slice(1, 3), 16), g = parseInt(background.slice(3, 5), 16), b = parseInt(background.slice(5, 7), 16)
+      for (let i = 0; i < pixels.length; i += 3) { pixels[i] = r; pixels[i + 1] = g; pixels[i + 2] = b }
+      project.bricks.forEach((brick, index) => {
+        const bx = Math.round(width / 2 + (brick.position[0] + index * 0.02) * width / 24)
+        const by = Math.round(height * 0.75 - brick.position[1] * height / 10)
+        const bw = Math.max(8, Math.round(brick.size[0] * width / 24))
+        const bh = Math.max(6, Math.round(brick.size[1] * height / 18))
+        const color = brick.color.match(/^#[0-9a-f]{6}$/i) ? brick.color : '#e53935'
+        const cr = parseInt(color.slice(1, 3), 16), cg = parseInt(color.slice(3, 5), 16), cb = parseInt(color.slice(5, 7), 16)
+        for (let y = Math.max(0, by - bh); y < Math.min(height, by); y++) {
+          for (let x = Math.max(0, bx - bw / 2); x < Math.min(width, bx + bw / 2); x++) {
+            const i = (y * width + x) * 3
+            pixels[i] = cr; pixels[i + 1] = cg; pixels[i + 2] = cb
+          }
+        }
+      })
+      const ppmHeader = `P6\n${width} ${height}\n255\n`
+      await writeFile(resolve(output, `frame-${String(frame).padStart(4, '0')}.ppm`), Buffer.concat([Buffer.from(ppmHeader), pixels]))
+    }
+    out({ ok: true, path: resolve(output), frames: frameCount, width, height }, `Rendered ${frameCount} frame(s) to ${resolve(output)} (PPM)`)
+    return
+  }
+
+  if (command === 'video') {
+    const file = subcommand
+    if (!file) fail('Usage: lego-studio video scene.lego --output=scene.mp4 [--audio=music.wav]')
+    const project = await load(file)
+    const output = rest.find((arg) => arg.startsWith('--output='))?.slice(9) || 'scene.mp4'
+    const frames = rest.find((arg) => arg.startsWith('--frames='))?.slice(9) || '24'
+    const temp = resolve(output, '..', '.lego-render-' + process.pid)
+    await mkdir(temp, { recursive: true })
+    const renderArgs = ['render', file, '--output=' + temp, '--frames=' + frames]
+    const cliEntry = await exists(resolve('dist/cli.js')) ? resolve('dist/cli.js') : resolve('cli/dist/cli.js')
+    const rendered = spawnSync(process.execPath, [cliEntry, ...renderArgs], { encoding: 'utf8' })
+    if (rendered.status !== 0) fail(rendered.stderr || 'Frame rendering failed', 4)
+    const fps = project.animationSettings.fps
+    const target = resolve(output)
+    const ffmpegArgs = ['-y', '-framerate', String(fps), '-i', resolve(temp, 'frame-%04d.ppm'), '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', target]
+    const audio = rest.find((arg) => arg.startsWith('--audio='))?.slice(8)
+    if (audio) ffmpegArgs.splice(-2, 0, '-i', resolve(audio), '-shortest', '-c:a', 'aac')
+    const ffmpeg = spawnSync('ffmpeg', ffmpegArgs, { encoding: 'utf8' })
+    if (ffmpeg.status !== 0) fail(ffmpeg.stderr || 'FFmpeg failed', 4)
+    out({ ok: true, path: target, format: 'mp4', audio: Boolean(audio) }, `Exported MP4: ${target}`)
+    return
+  }
+
+  if (command === 'doctor') {
+    const checks = [
+      { name: 'Node.js', ok: typeof process.versions.node === 'string', detail: process.versions.node },
+      { name: 'Core format', ok: true, detail: 'lego 1.0' },
+      { name: 'Working directory', ok: await exists(process.cwd()), detail: resolve('.') },
+    ]
+    out({ ok: checks.every((check) => check.ok), checks },
+      checks.map((check) => `${check.ok ? 'OK' : 'FAIL'} ${check.name}: ${check.detail}`).join('\n'))
+    return
+  }
+
+  fail(`Unknown command: ${command}`, 64)
+}
+
+main().catch((error) => fail(error instanceof Error ? error.message : 'Unexpected CLI error'))

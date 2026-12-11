@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest'
+import { easeMode, evaluateAnimation, evaluateTrack, normalizeFrame } from './animation'
+import { createProject, createMinifigureRig } from './index'
+
+describe('shared animation engine', () => {
+  it('evaluates deterministic interpolation', () => {
+    const track = { id: 'track', targetId: 'brick-1', targetType: 'object' as const, property: 'position' as const, enabled: true, keyframes: [
+      { id: 'a', frame: 0, value: [0, 0, 0] as [number, number, number], interpolation: 'linear' as const },
+      { id: 'b', frame: 10, value: [10, 0, 0] as [number, number, number], interpolation: 'linear' as const },
+    ] }
+    expect(evaluateTrack(track, 5)).toEqual([5, 0, 0])
+  })
+  it('uses easing and frame normalization deterministically', () => {
+    expect(easeMode('ease-in', 0.5)).toBe(0.25)
+    expect(normalizeFrame(125, 120, { loop: true, reverse: false })).toBe(4)
+    expect(normalizeFrame(125, 120, { loop: false, reverse: false })).toBe(120)
+  })
+  it('evaluates project tracks and constructs a minifigure rig', () => {
+    const rig = createMinifigureRig()
+    expect(rig.bones.map((bone) => bone.id)).toContain('left-arm')
+    expect(rig.bones.find((bone) => bone.id === 'head')?.parentId).toBe('torso')
+    const project = { ...createProject('Animation'), animations: [{ id: 'clip', name: 'Move', fps: 24, durationFrames: 24, loop: false, keyframes: [], tracks: [{ id: 'track', targetId: 'brick-1', targetType: 'object' as const, property: 'position' as const, enabled: true, keyframes: [{ id: 'k', frame: 12, value: [2, 1, 0] as [number, number, number], interpolation: 'ease-in-out' as const }] }] }] }
+    expect(evaluateAnimation(project, 12).values['brick-1'].position).toEqual([2, 1, 0])
+  })
+})

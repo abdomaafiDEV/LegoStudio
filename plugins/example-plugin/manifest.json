@@ -1,0 +1,9 @@
+{
+  "id": "lego-studio.example",
+  "name": "Example Scene Tools",
+  "version": "0.1.0",
+  "apiVersion": "1",
+  "permissions": ["scene.read"],
+  "entry": "index.js",
+  "trusted": false
+}
