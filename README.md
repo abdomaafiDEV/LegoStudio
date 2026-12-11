@@ -44,14 +44,14 @@ npm run build
 
 ## Project format
 
-Files use a JSON-based `.lego` container with format `lego`, schema versions `1.0` and `1.1`. Version `1.0` projects migrate safely to `1.1`, preserving existing bricks and settings. Version `1.1` adds collections, materials, lights, cameras, environments, assets, and scene templates. Projects are portable and user-owned.
+Files use a JSON-based `.lego` container with format `lego`, schema versions `1.0`, `1.1`, and `1.2`. Older projects migrate safely, preserving existing bricks and settings. Version `1.2` adds animation tracks, rigs, characters, sequences, render settings, and playback configuration. Projects are portable and user-owned.
 
 ## Beta status
 
 Implemented: Web, Tauri Desktop shell, shared core, `.lego` 1.2 migration, Three.js scene editing, animation, FFmpeg MP4 rendering, offline AI assistance, MCP tools, and permissioned plugin runtime.
 
 Platform limits:
-- Windows MSI/NSIS are built and verified locally.
-- Linux/macOS and standalone cross-platform CLI binaries require native CI runners and are configured in `.github/workflows/beta.yml`.
+- Windows MSI/NSIS, Linux AppImage/DEB/RPM, and macOS Apple-silicon DMG packages are built and verified through GitHub Actions.
+- Standalone native CLI binaries are not yet published; use the Node.js CLI installation.
 - Real FFmpeg rendering requires FFmpeg on `PATH`.
 - Remote AI providers are adapters, not mandatory services.

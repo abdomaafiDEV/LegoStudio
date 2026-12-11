@@ -8,6 +8,7 @@
 - Added crash-safe recovery snapshots and duplicate-ID/project validation.
 - Added cross-platform GitHub Actions build matrix for Windows, Linux, and macOS.
 - Updated GitHub-ready documentation and beta status.
+- Verified Windows, Linux, macOS, and quality jobs in GitHub Actions.
 
 ## 0.1.0-beta.1 — Phase 4
 
