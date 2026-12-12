@@ -14,6 +14,13 @@ This is a release-gate template, not a test report. Set a row to `PASS` only aft
 
 CI package builds and CLI smoke tests do not count as installation or GUI acceptance.
 
+## Local development install observation (not a Beta.3 acceptance pass)
+
+- Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300.
+- The locally built NSIS `0.1.0` installer reported successful installation, and the installed editor opened to its initial workspace. Installer SHA-256: `4E0CF48AEDF2880EA2A7DBBAE981B97A737D1BF4C3F36A5B020E422B22335315`. Installed executable SHA-256: `F77B43386B3BEEF596518DA4215964E793713CAD85BBF942B590E83CB814F459`.
+- A separate MSI attempt remained at 0% with no status text; its target directory was absent afterward. This is a failed MSI install attempt, not a pass.
+- These packages predate the desktop version alignment to `0.1.0-beta.3`, so this does not verify a Beta.3 artifact. Project editing, save/reopen, rendering, uninstall, and reinstall were not completed. Evidence is the installer/editor UI observations and file hashes recorded in the associated Copilot session; no screenshot file was retained.
+
 ## Functional acceptance
 
 - [ ] Create, save, close, reopen, and continue a `.lego` project in Web.
