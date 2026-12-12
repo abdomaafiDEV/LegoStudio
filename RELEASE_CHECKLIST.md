@@ -20,6 +20,12 @@ CI package builds and CLI smoke tests do not count as installation or GUI accept
 - The run passed quality checks and desktop package builds on Windows, Linux, Apple silicon macOS, and Intel macOS (`macos-15-intel`). Standalone CLI build jobs passed for Windows x64, Linux x64/ARM64, and macOS x64/ARM64.
 - These are CI build results only. They do not establish GUI installation, hardware testing, complete CLI binary runtime testing on every target, or the end-to-end manual acceptance listed below. The release publication job was skipped because the manual acceptance and OS-plugin-isolation release gates remain unmet.
 
+## Local Beta.3 Windows package build
+
+- Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300.
+- `npm run build --workspace=lego-studio-desktop` completed successfully using desktop bundle version `0.1.0-3`, producing `LEGO Studio_0.1.0-3_x64_en-US.msi` (2.34 MiB, SHA-256 `3E84D5CBEBEA37AB165214274AA39AEA3FA62544A2651385D9946AB6F68A5327`) and `LEGO Studio_0.1.0-3_x64-setup.exe` (1.67 MiB, SHA-256 `C1AD02E6F15055F6DF28AD041D6CE429A2F3C966FF97CCC2BF442AC5854AA8C8`).
+- Package generation is verified; installation and use of these exact Beta.3 packages are not. An attempt to launch the Beta.3 NSIS installer was interrupted by active user input and no install result was recorded.
+
 ## Local development install observation (not a Beta.3 acceptance pass)
 
 - Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300.
