@@ -107,9 +107,33 @@ test('CLI renders a real MP4 frame sequence', async () => {
   const file = join(dir, 'video.lego')
   const output = join(dir, 'scene.mp4')
   assert.equal(run('init', 'Video Test', '--file=' + file).status, 0)
+  assert.equal(run('character', 'create', '--file=' + file, '--name=Video Builder').status, 0)
   const result = run('video', file, '--output=' + output, '--frames=6', '--json')
-  assert.equal(result.status, 0)
+  assert.equal(result.status, 0, result.stderr)
   assert.equal(JSON.parse(result.stdout).format, 'mp4')
+  const probe = spawnSync('ffprobe', [
+    '-v', 'error',
+    '-count_frames',
+    '-select_streams', 'v:0',
+    '-show_entries', 'stream=codec_name,pix_fmt,width,height,nb_read_frames',
+    '-show_entries', 'format=format_name,duration',
+    '-of', 'json',
+    output,
+  ], { encoding: 'utf8' })
+  assert.equal(probe.status, 0, probe.stderr)
+  const media = JSON.parse(probe.stdout)
+  assert.equal(media.streams[0].codec_name, 'h264')
+  assert.equal(media.streams[0].pix_fmt, 'yuv420p')
+  assert.equal(media.streams[0].nb_read_frames, '6')
+  assert.equal(media.streams[0].width % 2, 0)
+  assert.equal(media.streams[0].height % 2, 0)
+  assert.ok(media.format.format_name.split(',').includes('mp4'))
+  assert.ok(Number(media.format.duration) > 0)
+  const frames = spawnSync('ffmpeg', ['-v', 'error', '-i', output, '-f', 'framemd5', '-'], { encoding: 'utf8' })
+  assert.equal(frames.status, 0, frames.stderr)
+  const frameHashes = frames.stdout.split(/\r?\n/).filter((line) => line && !line.startsWith('#')).map((line) => line.split(',').at(-1).trim())
+  assert.equal(frameHashes.length, 6)
+  assert.ok(new Set(frameHashes).size > 1, 'animated character should produce distinct video frames')
   await rm(dir, { recursive: true, force: true })
 })
 

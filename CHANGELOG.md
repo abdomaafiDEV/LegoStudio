@@ -6,6 +6,7 @@
 - Added process-isolated plugin execution with Node.js permission controls, restricted environment, resource limits, command timeouts, and malicious-plugin tests. This is not an OS-level sandbox.
 - Added a Web editor action that creates a minifigure with a looping four-track walk cycle, renders it in the viewport, and persists the rig and keyframes in `.lego` autosave data.
 - Added CLI `character create` and `character list` operations using the same shared rig and walk-cycle generators as Web, with `.lego` persistence and animation preview coverage.
+- Added animated minifigure rendering to the CLI's basic flat-color MP4 preview and verified generated H.264/YUV420p frames with FFmpeg/ffprobe. This remains a preview renderer, not full-fidelity 3D output.
 - Added native-runner standalone CLI compilation, smoke-test, checksum, and beta.3 release workflow coverage for Windows x64, Linux x64/ARM64, and macOS x64/ARM64.
 - Added macOS Intel desktop packaging and release automation gated on the full CI matrix.
 - Publishing additionally requires the explicit `BETA3_MANUAL_ACCEPTANCE_VERIFIED=true` repository Actions variable after manual acceptance is actually complete.

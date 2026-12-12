@@ -26,6 +26,7 @@ The latest published release is [v0.1.0-beta.2](https://github.com/abdomaafiDEV/
 - Tauri 2 desktop shell with native open/save commands and `.lego` file association
 - `lego-studio` CLI
 - Phase 3 professional scene controls: collections, object transforms, material presets, lighting, cameras, environment settings, templates, and scene validation
+- CLI MP4 export can produce a basic flat-color animated minifigure/brick preview; it is not a full-fidelity 3D renderer.
 
 ## Run the web app
 
@@ -58,6 +59,7 @@ Platform limits:
 - Standalone native CLI binaries compile and pass smoke/checksum verification in CI for Windows x64, Linux x64/ARM64, and macOS x64/ARM64, but are not published until Beta.3 acceptance gates pass.
 - The Intel macOS package and manual install/uninstall workflows are not yet verified.
 - Real FFmpeg rendering requires FFmpeg on `PATH`.
+- CLI video currently uses a simple software preview renderer; it does not yet reproduce the Web viewport's full materials, lighting, or camera composition.
 - Remote AI is optional. Configure `LEGO_STUDIO_AI_BASE_URL`, `LEGO_STUDIO_AI_MODEL`, and optionally `LEGO_STUDIO_AI_API_KEY` in the process environment; credentials are not saved to project files.
 - The plugin worker applies Node's filesystem, network, child-process, environment, memory, and execution-time restrictions. This is defense-in-depth, not an OS security boundary; see [Security](SECURITY.md) and [Plugins](PLUGINS.md).
 

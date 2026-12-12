@@ -67,6 +67,75 @@ async function renderFrames(project: ReturnType<typeof parseProject>, output: st
         }
       }
     })
+    const paintRect = (x: number, y: number, rectWidth: number, rectHeight: number, color: string) => {
+      const values = color.match(/^#[0-9a-f]{6}$/i) ? color : '#1976d2'
+      const red = parseInt(values.slice(1, 3), 16), green = parseInt(values.slice(3, 5), 16), blue = parseInt(values.slice(5, 7), 16)
+      const left = Math.max(0, Math.floor(x - rectWidth / 2)), right = Math.min(width, Math.ceil(x + rectWidth / 2))
+      const top = Math.max(0, Math.floor(y - rectHeight / 2)), bottom = Math.min(height, Math.ceil(y + rectHeight / 2))
+      for (let py = top; py < bottom; py++) {
+        for (let px = left; px < right; px++) {
+          const i = (py * width + px) * 3
+          pixels[i] = red; pixels[i + 1] = green; pixels[i + 2] = blue
+        }
+      }
+    }
+    const paintLine = (x1: number, y1: number, x2: number, y2: number, thickness: number, color: string) => {
+      const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1)))
+      for (let step = 0; step <= steps; step++) {
+        const t = step / steps
+        paintRect(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, thickness, thickness, color)
+      }
+    }
+    const paintEllipse = (cx: number, cy: number, rx: number, ry: number, color: string) => {
+      const values = color.match(/^#[0-9a-f]{6}$/i) ? color : '#f5c542'
+      const red = parseInt(values.slice(1, 3), 16), green = parseInt(values.slice(3, 5), 16), blue = parseInt(values.slice(5, 7), 16)
+      const left = Math.max(0, Math.floor(cx - rx)), right = Math.min(width, Math.ceil(cx + rx))
+      const top = Math.max(0, Math.floor(cy - ry)), bottom = Math.min(height, Math.ceil(cy + ry))
+      for (let py = top; py < bottom; py++) {
+        for (let px = left; px < right; px++) {
+          const dx = (px - cx) / rx, dy = (py - cy) / ry
+          if (dx * dx + dy * dy > 1) continue
+          const i = (py * width + px) * 3
+          pixels[i] = red; pixels[i + 1] = green; pixels[i + 2] = blue
+        }
+      }
+    }
+    const animated = evaluateAnimation(project, frame).values
+    const scale = width / 24
+    project.characters.forEach((character, characterIndex) => {
+      const centerX = width / 2 + (3 + characterIndex * 1.6) * scale
+      const floorY = height * 0.75
+      const limbRotation = (name: string) => {
+        const bone = character.rig.bones.find((item) => item.name === name)
+        const value = bone ? animated[bone.id]?.rotation : undefined
+        return Array.isArray(value) && typeof value[0] === 'number' ? value[0] : bone?.rotation[0] ?? 0
+      }
+
+      paintRect(centerX, floorY - 0.8 * scale, 0.55 * scale, 0.25 * scale, '#1565c0')
+      paintRect(centerX, floorY - 1.35 * scale, 0.72 * scale, 0.75 * scale, '#1976d2')
+      paintEllipse(centerX, floorY - 2.15 * scale, 0.36 * scale, 0.32 * scale, '#f5c542')
+      paintRect(centerX, floorY - 2.49 * scale, 0.25 * scale, 0.08 * scale, '#f5c542')
+      paintEllipse(centerX - 0.11 * scale, floorY - 2.14 * scale, 0.035 * scale, 0.045 * scale, '#202329')
+      paintEllipse(centerX + 0.11 * scale, floorY - 2.14 * scale, 0.035 * scale, 0.045 * scale, '#202329')
+
+      for (const side of [-1, 1]) {
+        const legRotation = limbRotation(side < 0 ? 'Left Leg' : 'Right Leg')
+        const hipX = centerX + side * 0.14 * scale
+        const hipY = floorY - 0.68 * scale
+        const legX = hipX + Math.sin(legRotation) * 0.35 * scale
+        const legY = floorY - (0.18 + Math.cos(legRotation) * 0.48) * scale
+        paintLine(hipX, hipY, legX, legY, 0.24 * scale, '#1565c0')
+        paintRect(legX + 0.04 * scale, legY + 0.07 * scale, 0.3 * scale, 0.16 * scale, '#263238')
+
+        const armRotation = limbRotation(side < 0 ? 'Left Arm' : 'Right Arm')
+        const shoulderX = centerX + side * 0.38 * scale
+        const shoulderY = floorY - 1.7 * scale
+        const handX = shoulderX + side * Math.sin(armRotation) * 0.4 * scale
+        const handY = shoulderY + (0.28 + Math.cos(armRotation) * 0.32) * scale
+        paintLine(shoulderX, shoulderY, handX, handY, 0.18 * scale, '#1976d2')
+        paintEllipse(handX, handY, 0.15 * scale, 0.15 * scale, '#f5c542')
+      }
+    })
     const ppmHeader = `P6\n${width} ${height}\n255\n`
     await writeFile(resolve(output, `frame-${String(frame).padStart(4, '0')}.ppm`), Buffer.concat([Buffer.from(ppmHeader), pixels]))
   }
