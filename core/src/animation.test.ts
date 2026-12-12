@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMinifigureWalkCycle, easeMode, evaluateAnimation, evaluateTrack, normalizeFrame } from './animation'
-import { createProject, createMinifigureCharacter, createMinifigureRig } from './index'
+import { createProject, createMinifigureCharacter, createMinifigureRig, parseProject, serializeProject } from './index'
 import { assistProject, OfflineSceneAdapter } from './ai'
 
 describe('shared animation engine', () => {
@@ -35,6 +35,13 @@ describe('shared animation engine', () => {
     expect(track?.keyframes).toHaveLength(21)
     expect(evaluateTrack(track!, 6)).toEqual([0.45, 0, 0])
     expect(evaluateTrack(track!, 12)).toEqual([0, 0, 0])
+    first.clipIds = [clip.id]
+    const project = createProject('Minifigure Round Trip')
+    project.characters.push(first)
+    project.animations.push(clip)
+    const reopened = parseProject(serializeProject(project))
+    expect(reopened.characters).toEqual([first])
+    expect(reopened.animations).toEqual([clip])
   })
   it('provides provider-independent offline AI assistance', async () => {
     const project = createProject('AI')
