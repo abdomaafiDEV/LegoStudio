@@ -20,6 +20,8 @@ CI package builds and CLI smoke tests do not count as installation or GUI accept
 - The run passed quality checks and desktop package builds on Windows, Linux, Apple silicon macOS, and Intel macOS (`macos-15-intel`). Standalone CLI build jobs passed for Windows x64, Linux x64/ARM64, and macOS x64/ARM64.
 - Follow-up runs [48987842540](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48987842540) at `5a332159712f32d393daea9e8faafa2aad3b19ce` and [48988140220](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48988140220) at `aa485ec2b4a947b3703dcda8455d229007cdb1a4` also completed successfully; all quality, desktop, and five CLI target jobs passed. The publish job was skipped in both runs because release gates were unset.
 - Run [48993416947](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48993416947) for commit `54d4804ed0e105ce1bf151d60da7cb6fc883e185` completed successfully. Quality, Windows/Linux/macOS desktop builds, Intel macOS desktop, and all five CLI target jobs passed; `publish-beta3` was skipped because release gates remain unset.
+- Run [48994622749](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48994622749) exposed an unhandled `EPIPE` while deactivating a timed-out plugin worker; its 22 core test assertions passed, but Vitest correctly failed the job due to the unhandled stream error. Commit `f6e197e` added worker-stdin error handling. The plugin test file then passed three consecutive runs, and `npm test` passed all 33 core, web, and CLI tests locally.
+- In run [48998312734](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48998312734) for `f6e197e8c6e8c308dc759c8c6dde2ccc0ab7c4e8`, the quality job, Windows/Linux/Apple-silicon macOS desktop jobs, and all five CLI targets passed. Intel macOS desktop was still running at the last check; the run is not yet a full-matrix pass. Release publication remains skipped.
 - These are CI build results only. They do not establish GUI installation, hardware testing, complete CLI binary runtime testing on every target, or the end-to-end manual acceptance listed below. The release publication job was skipped because the manual acceptance and OS-plugin-isolation release gates remain unmet.
 
 ## Local Beta.3 Windows package build
@@ -33,8 +35,8 @@ CI package builds and CLI smoke tests do not count as installation or GUI accept
 ## Web viewport smoke test (not full acceptance)
 
 - Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300. Local Vite development server and Playwright browser.
-- Started with an empty project and clicked the 3D viewport with the default Brick 2 × 4 selected. The scene tree displayed one brick; after the autosave delay, `lego-studio-autosave` contained a valid `lego` v1.2 project with one `Brick 2 × 4` at `[-2, 0.36, -3]`.
-- This verifies Web viewport placement and browser-local autosave for one brick after the hit-target change. It does not verify export/download, close-and-reopen, the installed desktop package, minifigure animation, or full project compatibility.
+- Started with an empty project and clicked the 3D viewport with the default Brick 2 × 4 selected. The scene tree displayed one brick; after the autosave delay, `lego-studio-autosave` contained a valid `lego` v1.2 project with one `Brick 2 × 4` at `[-2, 0.36, -3]`. Reloaded the editor at the same origin; the scene tree restored that brick from local autosave.
+- This verifies Web viewport placement and browser-local autosave restoration for one brick after the hit-target change. It does not verify `.lego` download/import, native desktop reopen, minifigure animation, or full project compatibility.
 
 ## Local development install observation (not a Beta.3 acceptance pass)
 
