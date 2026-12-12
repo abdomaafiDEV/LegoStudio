@@ -14,6 +14,12 @@ This is a release-gate template, not a test report. Set a row to `PASS` only aft
 
 CI package builds and CLI smoke tests do not count as installation or GUI acceptance.
 
+## Beta.3 native CI build evidence
+
+- GitHub Actions run [48986458193](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48986458193), commit `e17ddbff8f1cc68b48e27c08d34ed6e7c3036ee9`, completed successfully on 2026-12-12.
+- The run passed quality checks and desktop package builds on Windows, Linux, Apple silicon macOS, and Intel macOS (`macos-15-intel`). Standalone CLI build jobs passed for Windows x64, Linux x64/ARM64, and macOS x64/ARM64.
+- These are CI build results only. They do not establish GUI installation, hardware testing, complete CLI binary runtime testing on every target, or the end-to-end manual acceptance listed below. The release publication job was skipped because the manual acceptance and OS-plugin-isolation release gates remain unmet.
+
 ## Local development install observation (not a Beta.3 acceptance pass)
 
 - Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300.
