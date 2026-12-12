@@ -47,6 +47,13 @@ CI package builds and CLI smoke tests do not count as installation or GUI accept
 - `npm test` passed 23 core, 4 Web, and 7 CLI tests. `npm run build` completed for core, Web, and CLI; Web emitted the existing large-chunk advisory (827.06 kB minified). `npm run lint --workspace=lego-studio-web` passed.
 - This verifies only the Web minifigure creation/playback/autosave path. It does not establish desktop playback, `.lego` file export/import, cross-interface project compatibility, or full end-to-end acceptance.
 
+## CLI minifigure project smoke test (not full acceptance)
+
+- Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300.
+- `npm test` passed after adding `character create` and `character list`. The CLI test initializes a `.lego` project, creates a minifigure and looping walk cycle through the shared core, reads them back through CLI `inspect`, evaluates frame 6, lists the character, and validates the project.
+- Verified result: one nine-bone minifigure rig; one looping 120-frame animation with four tracks and 21 keyframes per track; frame-6 left-leg rotation evaluates to `[0.45, 0, 0]`. Project inspection preserved the character and clip data, and validation passed.
+- This test exercises CLI persistence and shared-core animation evaluation, not Web/Desktop UI opening of the generated file or platform-specific standalone binary execution.
+
 ## Local development install observation (not a Beta.3 acceptance pass)
 
 - Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300.
