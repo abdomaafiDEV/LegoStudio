@@ -66,6 +66,7 @@ npm run build --workspace=lego-studio-desktop
 ```
 
 The Tauri app reuses `web/dist`. Installer generation is supported by Tauri targets but platform-specific output is only claimed after an actual build on that platform.
+Tauri's desktop bundle version uses the numeric prerelease form `0.1.0-3` for Beta.3 because Windows MSI metadata rejects textual prerelease labels; the root npm package and GitHub release continue to use `0.1.0-beta.3`.
 
 ## Beta.3 release gate
 
