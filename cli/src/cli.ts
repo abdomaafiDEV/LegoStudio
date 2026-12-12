@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { readFile, writeFile, mkdir, access } from 'node:fs/promises'
 import { constants } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import {
-  BRICK_LIBRARY, createProject, parseProject, serializeProject,
+  BRICK_LIBRARY, createMinifigureCharacter, createProject, parseProject, serializeProject,
   addBrick, moveBrick, setBrickMaterial, SCENE_TEMPLATES, validateScene, applySceneTemplate,
 } from '@lego-studio/core'
-import { evaluateAnimation, validateAnimation, createClip } from '@lego-studio/core/animation'
+import { createMinifigureWalkCycle, evaluateAnimation, validateAnimation, createClip } from '@lego-studio/core/animation'
 import { assistProject, OfflineSceneAdapter, OpenAICompatibleProvider } from '@lego-studio/core/ai'
 
 const args = process.argv.slice(2)
@@ -74,8 +75,8 @@ async function renderFrames(project: ReturnType<typeof parseProject>, output: st
 
 async function main() {
   if (!command || command === 'help' || command === '--help') {
-    out({ commands: ['init', 'open', 'inspect', 'validate', 'export', 'bricks', 'project', 'scene', 'animation', 'render', 'video', 'ai', 'plugin', 'doctor'] },
-      'lego-studio commands: init, open, inspect, validate, export, bricks list/search, project info, scene, animation, render, video, ai, plugin, doctor')
+    out({ commands: ['init', 'open', 'inspect', 'validate', 'export', 'bricks', 'project', 'scene', 'character', 'animation', 'render', 'video', 'ai', 'plugin', 'doctor'] },
+      'lego-studio commands: init, open, inspect, validate, export, bricks list/search, project info, scene, character, animation, render, video, ai, plugin, doctor')
     return
   }
 
@@ -207,6 +208,35 @@ async function main() {
 
   if (command === 'scene' && subcommand === 'template') {
     // retained as a separate guard for template operations
+  }
+
+  if (command === 'character') {
+    if (subcommand === 'list') {
+      const file = rest[0]
+      if (!file) fail('Usage: lego-studio character list project.lego')
+      const project = await load(file)
+      out(project.characters, project.characters.map((character) => `${character.id}\t${character.name}\t${character.rig.bones.length} bones`).join('\n'))
+      return
+    }
+    if (subcommand === 'create') {
+      const file = rest.find((arg) => arg.startsWith('--file='))?.slice(7)
+      if (!file) fail('Usage: lego-studio character create --file=project.lego --name="Minifigure"')
+      const project = await load(file)
+      const name = rest.find((arg) => arg.startsWith('--name='))?.slice(7) || `Minifigure ${project.characters.length + 1}`
+      const character = createMinifigureCharacter(`character-${randomUUID()}`, name)
+      const walkCycle = createMinifigureWalkCycle(character, project.animationSettings.fps, project.animationSettings.durationFrames)
+      character.clipIds = [walkCycle.id]
+      const next = {
+        ...project,
+        characters: [...project.characters, character],
+        animations: [...project.animations, walkCycle],
+        modifiedAt: new Date().toISOString(),
+      }
+      await writeFile(resolve(file), serializeProject(next), 'utf8')
+      out({ ok: true, character, animation: walkCycle, path: resolve(file) }, `Created ${name} with a looping walk cycle in ${resolve(file)}`)
+      return
+    }
+    fail('Usage: lego-studio character list project.lego | character create --file=project.lego [--name="Minifigure"]')
   }
 
   if (command === 'animation') {

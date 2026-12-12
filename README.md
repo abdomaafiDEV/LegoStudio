@@ -55,7 +55,7 @@ Implemented: Web, Tauri Desktop shell, shared core, `.lego` 1.2 migration, Three
 
 Platform limits:
 - Windows MSI/NSIS, Linux AppImage/DEB/RPM, and macOS Apple-silicon DMG packages are built and verified through GitHub Actions.
-- Standalone native CLI binaries are not yet published; use the Node.js CLI installation until the new target builds pass CI.
+- Standalone native CLI binaries compile and pass smoke/checksum verification in CI for Windows x64, Linux x64/ARM64, and macOS x64/ARM64, but are not published until Beta.3 acceptance gates pass.
 - The Intel macOS package and manual install/uninstall workflows are not yet verified.
 - Real FFmpeg rendering requires FFmpeg on `PATH`.
 - Remote AI is optional. Configure `LEGO_STUDIO_AI_BASE_URL`, `LEGO_STUDIO_AI_MODEL`, and optionally `LEGO_STUDIO_AI_API_KEY` in the process environment; credentials are not saved to project files.
@@ -73,3 +73,13 @@ node cli/dist/cli.js ai assist "Create a sunset scene" --file=scene.lego
 ```
 
 Do not put API keys in `.lego` files, source control, or shared shell scripts. Prefer the operating system's secret store to populate the environment for interactive use.
+
+## CLI minifigures
+
+The CLI can add the same shared-core minifigure rig and looping walk cycle used by the Web editor:
+
+```powershell
+node cli/dist/cli.js character create --file=scene.lego --name="Builder"
+node cli/dist/cli.js character list scene.lego --json
+node cli/dist/cli.js animation render-preview scene.lego --frame=6 --json
+```

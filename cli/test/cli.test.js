@@ -75,6 +75,33 @@ test('CLI creates and evaluates animation data', async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
+test('CLI creates a shared minifigure rig and looping walk cycle in the .lego project', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lego-character-'))
+  const file = join(dir, 'character.lego')
+  assert.equal(run('init', 'Character Test', '--file=' + file).status, 0)
+  const created = run('character', 'create', '--file=' + file, '--name=CLI Builder', '--json')
+  assert.equal(created.status, 0, created.stderr)
+  const creation = JSON.parse(created.stdout)
+  assert.equal(creation.ok, true)
+  assert.equal(creation.character.name, 'CLI Builder')
+  assert.equal(creation.character.rig.bones.length, 9)
+  assert.equal(creation.animation.loop, true)
+  assert.equal(creation.animation.tracks.length, 4)
+  assert.ok(creation.animation.tracks.every((track) => track.keyframes.length === 21))
+
+  const inspected = JSON.parse(run('inspect', file, '--json').stdout)
+  assert.deepEqual(inspected.characters, [creation.character])
+  assert.deepEqual(inspected.animations, [creation.animation])
+  const previewResult = run('animation', 'render-preview', file, '--frame=6', '--json')
+  assert.equal(previewResult.status, 0, previewResult.stderr)
+  const preview = JSON.parse(previewResult.stdout)
+  const leftLeg = creation.character.rig.bones.find((bone) => bone.name === 'Left Leg')
+  assert.deepEqual(preview.values[leftLeg.id].rotation, [0.45, 0, 0])
+  assert.equal(run('character', 'list', file, '--json').status, 0)
+  assert.equal(run('validate', file, '--json').status, 0)
+  await rm(dir, { recursive: true, force: true })
+})
+
 test('CLI renders a real MP4 frame sequence', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lego-video-'))
   const file = join(dir, 'video.lego')
