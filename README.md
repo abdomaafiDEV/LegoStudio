@@ -78,9 +78,10 @@ Do not put API keys in `.lego` files, source control, or shared shell scripts. P
 
 ## CLI minifigures
 
-The CLI can add the same shared-core minifigure rig and looping walk cycle used by the Web editor:
+The CLI can add bricks and create the same shared-core minifigure rig and looping walk cycle used by the Web editor:
 
 ```powershell
+node cli/dist/cli.js brick add brick-2x4 --file=scene.lego --x=1 --z=-2 --color=#e53935
 node cli/dist/cli.js character create --file=scene.lego --name="Builder"
 node cli/dist/cli.js character list scene.lego --json
 node cli/dist/cli.js animation render-preview scene.lego --frame=6 --json

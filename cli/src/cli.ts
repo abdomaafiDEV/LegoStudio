@@ -145,8 +145,8 @@ async function renderFrames(project: ReturnType<typeof parseProject>, output: st
 
 async function main() {
   if (!command || command === 'help' || command === '--help') {
-    out({ commands: ['init', 'open', 'inspect', 'validate', 'export', 'bricks', 'project', 'scene', 'character', 'animation', 'render', 'video', 'ai', 'plugin', 'doctor'] },
-      'lego-studio commands: init, open, inspect, validate, export, bricks list/search, project info, scene, character, animation, render, video, ai, plugin, doctor')
+    out({ commands: ['init', 'open', 'inspect', 'validate', 'export', 'brick', 'bricks', 'project', 'scene', 'character', 'animation', 'render', 'video', 'ai', 'plugin', 'doctor'] },
+      'lego-studio commands: init, open, inspect, validate, export, brick add, bricks list/search, project info, scene, character, animation, render, video, ai, plugin, doctor')
     return
   }
 
@@ -212,6 +212,41 @@ async function main() {
     }
     fail('Usage: lego-studio bricks list | lego-studio bricks search "2x4"')
   }
+
+  if (command === 'brick' && subcommand === 'add') {
+    const file = rest.find((arg) => arg.startsWith('--file='))?.slice(7)
+    const brickId = rest.find((arg) => !arg.startsWith('--'))
+    if (!file || !brickId) fail('Usage: lego-studio brick add <library-id> --file=project.lego [--x=0 --y=0 --z=0 --color=#e53935]')
+    const libraryBrick = BRICK_LIBRARY.find((brick) => brick.id === brickId)
+    if (!libraryBrick) fail(`Unknown brick library id: ${brickId}`, 4)
+    const readCoordinate = (axis: string, defaultValue = 0) => {
+      const value = rest.find((arg) => arg.startsWith(`--${axis}=`))?.slice(axis.length + 3)
+      if (value === undefined) return defaultValue
+      return value.trim() ? Number(value) : Number.NaN
+    }
+    const defaultY = libraryBrick.type === 'plate' ? 0.14 : libraryBrick.type === 'tile' ? 0.12 : 0.36
+    const x = readCoordinate('x'), y = readCoordinate('y', defaultY), z = readCoordinate('z')
+    if (![x, y, z].every(Number.isFinite)) fail('Brick coordinates must be finite numbers', 4)
+    const colorArg = rest.find((arg) => arg.startsWith('--color='))?.slice(8)
+    const color = colorArg ?? libraryBrick.color
+    if (!/^#[0-9a-f]{6}$/i.test(color)) fail('Brick color must be a six-digit hex color such as #e53935', 4)
+    const project = await load(file)
+    const brick = {
+      id: `brick-${randomUUID()}`,
+      type: libraryBrick.type,
+      name: libraryBrick.name,
+      position: [x, y, z] as [number, number, number],
+      rotation: [0, 0, 0] as [number, number, number],
+      size: libraryBrick.size,
+      color,
+    }
+    const next = addBrick(project, brick)
+    await writeFile(resolve(file), serializeProject(next), 'utf8')
+    out({ ok: true, brick, path: resolve(file) }, `Added ${brick.name} to ${resolve(file)}`)
+    return
+  }
+
+  if (command === 'brick') fail('Usage: lego-studio brick add <library-id> --file=project.lego [--x=0 --y=0 --z=0 --color=#e53935]')
 
   if (command === 'scene') {
     if (subcommand === 'list') {
