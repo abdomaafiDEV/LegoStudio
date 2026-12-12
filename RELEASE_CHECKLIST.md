@@ -38,6 +38,14 @@ CI package builds and CLI smoke tests do not count as installation or GUI accept
 - Started with an empty project and clicked the 3D viewport with the default Brick 2 × 4 selected. The scene tree displayed one brick; after the autosave delay, `lego-studio-autosave` contained a valid `lego` v1.2 project with one `Brick 2 × 4` at `[-2, 0.36, -3]`. Reloaded the editor at the same origin; the scene tree restored that brick from local autosave.
 - This verifies Web viewport placement and browser-local autosave restoration for one brick after the hit-target change. It does not verify `.lego` download/import, native desktop reopen, minifigure animation, or full project compatibility.
 
+## Web minifigure walk-cycle smoke test (not full acceptance)
+
+- Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300. Local Vite development server and Playwright browser.
+- Clicked **Add minifigure with walk cycle** in the scene panel. The viewport rendered the minifigure beside the existing brick, and the scene hierarchy listed it. The saved `lego` v1.2 autosave contained one character with a nine-bone rig and one looping 120-frame clip with four limb-rotation tracks and 21 keyframes per track.
+- Clicked **Play** and observed the timeline advance while the figure remained rendered and its limbs changed pose; paused playback and reloaded the page. The character and animation were restored from local autosave. Browser console showed no JavaScript errors; two `ERR_NETWORK_CHANGED` resource messages were recorded during an earlier rebuild/reload, not during the final playback check.
+- `npm test` passed 23 core, 4 Web, and 7 CLI tests. `npm run build` completed for core, Web, and CLI; Web emitted the existing large-chunk advisory (827.06 kB minified). `npm run lint --workspace=lego-studio-web` passed.
+- This verifies only the Web minifigure creation/playback/autosave path. It does not establish desktop playback, `.lego` file export/import, cross-interface project compatibility, or full end-to-end acceptance.
+
 ## Local development install observation (not a Beta.3 acceptance pass)
 
 - Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300.

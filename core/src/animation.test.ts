@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { easeMode, evaluateAnimation, evaluateTrack, normalizeFrame } from './animation'
-import { createProject, createMinifigureRig } from './index'
+import { createMinifigureWalkCycle, easeMode, evaluateAnimation, evaluateTrack, normalizeFrame } from './animation'
+import { createProject, createMinifigureCharacter, createMinifigureRig } from './index'
 import { assistProject, OfflineSceneAdapter } from './ai'
 
 describe('shared animation engine', () => {
@@ -22,6 +22,19 @@ describe('shared animation engine', () => {
     expect(rig.bones.find((bone) => bone.id === 'head')?.parentId).toBe('torso')
     const project = { ...createProject('Animation'), animations: [{ id: 'clip', name: 'Move', fps: 24, durationFrames: 24, loop: false, keyframes: [], tracks: [{ id: 'track', targetId: 'brick-1', targetType: 'object' as const, property: 'position' as const, enabled: true, keyframes: [{ id: 'k', frame: 12, value: [2, 1, 0] as [number, number, number], interpolation: 'ease-in-out' as const }] }] }] }
     expect(evaluateAnimation(project, 12).values['brick-1'].position).toEqual([2, 1, 0])
+  })
+  it('creates uniquely targetable minifigures with an animated looping walk cycle', () => {
+    const first = createMinifigureCharacter('minifigure-one', 'Builder One')
+    const second = createMinifigureCharacter('minifigure-two', 'Builder Two')
+    const clip = createMinifigureWalkCycle(first, 24, 120)
+    const leftLeg = first.rig.bones.find((bone) => bone.name === 'Left Leg')
+    const track = clip.tracks.find((item) => item.targetId === leftLeg?.id)
+    expect(first.rig.bones.map((bone) => bone.id)).not.toEqual(second.rig.bones.map((bone) => bone.id))
+    expect(clip.loop).toBe(true)
+    expect(clip.durationFrames).toBe(120)
+    expect(track?.keyframes).toHaveLength(21)
+    expect(evaluateTrack(track!, 6)).toEqual([0.45, 0, 0])
+    expect(evaluateTrack(track!, 12)).toEqual([0, 0, 0])
   })
   it('provides provider-independent offline AI assistance', async () => {
     const project = createProject('AI')

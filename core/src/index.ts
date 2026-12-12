@@ -267,6 +267,24 @@ export function createMinifigureRig(id = 'rig-minifigure', name = 'LEGO Minifigu
   return { id, name, bones, ik: { enabled: true, targets: {} } }
 }
 
+export function createMinifigureCharacter(id = `minifigure-${crypto.randomUUID()}`, name = 'LEGO Minifigure'): CharacterAsset {
+  const rig = createMinifigureRig(`rig-${id}`, `${name} Rig`)
+  return {
+    id,
+    name,
+    rig: {
+      ...rig,
+      bones: rig.bones.map((bone) => ({
+        ...bone,
+        id: `${id}-${bone.id}`,
+        parentId: bone.parentId ? `${id}-${bone.parentId}` : undefined,
+      })),
+    },
+    pose: {},
+    clipIds: [],
+  }
+}
+
 export function createProject(name = 'Untitled Scene'): LegoProject {
   return {
     format: 'lego',

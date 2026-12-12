@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import type { BrickInstance } from '@lego-studio/core'
+import type { BrickInstance, CharacterAsset } from '@lego-studio/core'
 import type { EnvironmentSettings, SceneLight, SceneCamera } from '@lego-studio/core'
 
 interface ViewportProps {
   bricks: BrickInstance[]
+  characters: CharacterAsset[]
   selectedId: string | null
   onPlace: (point: THREE.Vector3) => void
   onSelect: (id: string | null) => void
@@ -16,12 +17,14 @@ interface ViewportProps {
   animatedValues?: Record<string, Record<string, number | boolean | string | THREE.Vector3Tuple>>
 }
 
-export function Viewport({ bricks, selectedId, onPlace, onSelect, tool, environment, lights = [], cameras = [], animatedValues = {} }: ViewportProps) {
+export function Viewport({ bricks, characters, selectedId, onPlace, onSelect, tool, environment, lights = [], cameras = [], animatedValues = {} }: ViewportProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<THREE.Scene | null>(null)
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const brickObjects = useRef(new Map<string, THREE.Mesh>())
+  const characterBones = useRef(new Map<string, THREE.Group>())
+  const characterRoots = useRef(new Map<string, THREE.Group>())
 
   useEffect(() => {
     if (!hostRef.current) return
@@ -240,6 +243,82 @@ export function Viewport({ bricks, selectedId, onPlace, onSelect, tool, environm
       brickObjects.current.set(brick.id, group as unknown as THREE.Mesh)
     })
   }, [bricks, selectedId, animatedValues])
+
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene) return
+    const bones = characterBones.current
+    const roots = characterRoots.current
+    characters.forEach((character, characterIndex) => {
+      const root = new THREE.Group()
+      root.position.x = 3 + characterIndex * 1.6
+      root.userData.characterId = character.id
+      scene.add(root)
+      roots.set(character.id, root)
+
+      character.rig.bones.forEach((bone) => {
+        const joint = new THREE.Group()
+        joint.position.set(...bone.position)
+        joint.rotation.set(...bone.rotation)
+        joint.userData.characterBoneId = bone.id
+        root.add(joint)
+        bones.set(bone.id, joint)
+
+        const addPart = (geometry: THREE.BufferGeometry, color: string, position: [number, number, number]) => {
+          const part = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.42 }))
+          part.position.set(...position)
+          part.castShadow = true
+          part.receiveShadow = true
+          joint.add(part)
+        }
+
+        if (bone.name === 'Head') {
+          addPart(new THREE.CylinderGeometry(0.36, 0.36, 0.55, 24), '#f5c542', [0, -0.2, 0])
+          addPart(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 20), '#f5c542', [0, 0.125, 0])
+          addPart(new THREE.SphereGeometry(0.035, 10, 8), '#202329', [-0.11, -0.16, 0.33])
+          addPart(new THREE.SphereGeometry(0.035, 10, 8), '#202329', [0.11, -0.16, 0.33])
+        } else if (bone.name === 'Torso') {
+          addPart(new THREE.BoxGeometry(0.72, 0.75, 0.42), '#1976d2', [0, 0.05, 0])
+        } else if (bone.name === 'Pelvis') {
+          addPart(new THREE.BoxGeometry(0.55, 0.25, 0.4), '#1565c0', [0, 0.05, 0])
+        } else if (bone.name.endsWith('Arm')) {
+          addPart(new THREE.CylinderGeometry(0.15, 0.15, 0.62, 16), '#1976d2', [0, -0.3, 0])
+        } else if (bone.name.endsWith('Hand')) {
+          addPart(new THREE.SphereGeometry(0.16, 16, 12), '#f5c542', [0, 0, 0])
+        } else if (bone.name.endsWith('Leg')) {
+          addPart(new THREE.BoxGeometry(0.24, 0.55, 0.4), '#1565c0', [0, -0.25, 0])
+          addPart(new THREE.BoxGeometry(0.28, 0.16, 0.48), '#263238', [0, -0.55, 0.04])
+        }
+      })
+    })
+    return () => {
+      for (const root of roots.values()) {
+        scene.remove(root)
+        root.traverse((object) => {
+          if (!(object instanceof THREE.Mesh)) return
+          object.geometry.dispose()
+          const materials = Array.isArray(object.material) ? object.material : [object.material]
+          materials.forEach((material) => material.dispose())
+        })
+      }
+      bones.clear()
+      roots.clear()
+    }
+  }, [characters])
+
+  useEffect(() => {
+    characters.forEach((character) => {
+      character.rig.bones.forEach((bone) => {
+        const joint = characterBones.current.get(bone.id)
+        if (!joint) return
+        const animatedRotation = animatedValues[bone.id]?.rotation
+        const rotation = Array.isArray(animatedRotation)
+          ? animatedRotation as [number, number, number]
+          : bone.rotation
+        joint.rotation.set(...rotation)
+      })
+    })
+  }, [animatedValues, characters])
 
   return <div className="viewport" ref={hostRef} aria-label="3D LEGO viewport" />
 }

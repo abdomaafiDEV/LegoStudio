@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
   Box, ChevronDown, Copy, Download, FolderOpen, Grid3X3,
-  MousePointer2, Play, Plus, Redo2, Search, Square,
+  MousePointer2, Play, Plus, Redo2, Search, Square, UserRound,
   Trash2, Undo2,
 } from 'lucide-react'
 import { Viewport } from './components/Viewport'
-import { BRICK_LIBRARY, createProject, validateProject, serializeProject, type BrickInstance, type LegoProject } from '@lego-studio/core'
-import { evaluateAnimation } from '@lego-studio/core/animation'
+import { BRICK_LIBRARY, createMinifigureCharacter, createProject, validateProject, serializeProject, type BrickInstance, type LegoProject } from '@lego-studio/core'
+import { createMinifigureWalkCycle, evaluateAnimation } from '@lego-studio/core/animation'
 import './App.css'
 
 const uid = () => crypto.randomUUID()
@@ -86,6 +86,18 @@ function App() {
     }
     commit({ ...project, bricks: [...project.bricks, brick] })
   }, [commit, paletteType, project])
+
+  const addMinifigure = () => {
+    const character = createMinifigureCharacter(uid(), `Minifigure ${project.characters.length + 1}`)
+    const walkCycle = createMinifigureWalkCycle(character, fps, project.animationSettings.durationFrames)
+    character.clipIds = [walkCycle.id]
+    commit({
+      ...project,
+      characters: [...project.characters, character],
+      animations: [...project.animations, walkCycle],
+    })
+    setStatusMessage(`${character.name} added with a looping walk cycle`)
+  }
 
   const duplicateSelected = () => {
     const source = project.bricks.find((brick) => brick.id === selectedId)
@@ -265,9 +277,17 @@ function App() {
             )
           })}
         </div>
-        <div className="section-heading hierarchy-heading"><span>SCENE</span><Plus size={14} /></div>
+        <div className="section-heading hierarchy-heading">
+          <span>SCENE</span>
+          <button className="icon-button add-minifigure" aria-label="Add minifigure with walk cycle" title="Add minifigure with walk cycle" onClick={addMinifigure}><Plus size={14} /></button>
+        </div>
         <div className="scene-tree">
           <button className="scene-row"><ChevronDown size={13} />Scene Collection</button>
+          {project.characters.filter((character) => character.name.toLowerCase().includes(hierarchySearch.toLowerCase())).map((character) => (
+            <div className="object-row" key={character.id} title="Looping walk cycle">
+              <UserRound size={13} /><span>{character.name}</span><span className="hierarchy-state">Walk</span>
+            </div>
+          ))}
           {project.bricks.filter((brick) => brick.name.toLowerCase().includes(hierarchySearch.toLowerCase())).map((brick) => (
             <button
               className={`object-row ${selectedId === brick.id ? 'active' : ''}`}
@@ -290,7 +310,7 @@ function App() {
           </div>
           <div className="viewport-title"><span className="status-dot" />Perspective</div>
         </div>
-        <Viewport bricks={project.bricks} selectedId={selectedId} onPlace={placeBrick} onSelect={setSelectedId} tool={tool} environment={project.environment} lights={project.lights} cameras={project.cameras} animatedValues={evaluated.values} />
+        <Viewport bricks={project.bricks} characters={project.characters} selectedId={selectedId} onPlace={placeBrick} onSelect={setSelectedId} tool={tool} environment={project.environment} lights={project.lights} cameras={project.cameras} animatedValues={evaluated.values} />
       </section>
 
       <aside className="right-panel">

@@ -1,4 +1,4 @@
-import type { AnimationClip, AnimationKeyframe, AnimationProperty, AnimationTrack, LegoProject, Vec3 } from './index.js'
+import type { AnimationClip, AnimationKeyframe, AnimationProperty, AnimationTrack, CharacterAsset, LegoProject, Vec3 } from './index.js'
 
 export interface EvaluatedAnimationState {
   frame: number
@@ -76,6 +76,49 @@ export function createClip(name: string, targetId: string, property: AnimationPr
     loop: false,
     keyframes: [],
     tracks: [{ id: `track-${targetId}-${property}`, targetId, targetType: 'object', property, keyframes: [first, end], enabled: true }],
+  }
+}
+
+export function createMinifigureWalkCycle(character: CharacterAsset, fps = 24, durationFrames = 120): AnimationClip {
+  const duration = Math.max(1, Math.floor(durationFrames))
+  const frames = Array.from({ length: Math.floor(duration / 6) + 1 }, (_, step) => step * 6)
+  if (frames.at(-1) !== duration) frames.push(duration)
+  const boneIds = new Map(character.rig.bones.map((bone) => [bone.name, bone.id]))
+  const limbTracks: Array<[string, number]> = [
+    ['Left Leg', 1],
+    ['Right Leg', -1],
+    ['Left Arm', -1],
+    ['Right Arm', 1],
+  ]
+  const tracks: AnimationTrack[] = limbTracks.flatMap(([boneName, direction]) => {
+    const targetId = boneIds.get(boneName)
+    if (!targetId) return []
+    const keyframes: AnimationKeyframe[] = frames.map((frame) => {
+      const swing = Math.sin((frame / 6) * Math.PI / 2)
+      return {
+        id: `${character.id}-${boneName.toLowerCase().replaceAll(' ', '-')}-${frame}`,
+        frame,
+        value: [Math.abs(swing) < 1e-10 ? 0 : swing * 0.45 * direction, 0, 0],
+        interpolation: 'linear',
+      }
+    })
+    return [{
+      id: `${character.id}-${boneName.toLowerCase().replaceAll(' ', '-')}-track`,
+      targetId,
+      targetType: 'character',
+      property: 'rotation',
+      keyframes,
+      enabled: true,
+    }]
+  })
+  return {
+    id: `walk-${character.id}`,
+    name: `${character.name} Walk Cycle`,
+    fps,
+    durationFrames: duration,
+    loop: true,
+    keyframes: [],
+    tracks,
   }
 }
 
