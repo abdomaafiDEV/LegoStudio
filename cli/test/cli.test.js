@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -108,8 +108,16 @@ test('CLI renders a real MP4 frame sequence', async () => {
   const output = join(dir, 'scene.mp4')
   assert.equal(run('init', 'Video Test', '--file=' + file).status, 0)
   assert.equal(run('character', 'create', '--file=' + file, '--name=Video Builder').status, 0)
+  const tempRoot = tmpdir()
+  const tempBefore = new Set((await readdir(tempRoot, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith('lego-studio-render-'))
+    .map((entry) => entry.name))
   const result = run('video', file, '--output=' + output, '--frames=6', '--json')
   assert.equal(result.status, 0, result.stderr)
+  const tempAfter = (await readdir(tempRoot, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith('lego-studio-render-'))
+    .map((entry) => entry.name)
+  assert.ok(tempAfter.every((name) => tempBefore.has(name)), 'video export should remove its temporary frame directory')
   assert.equal(JSON.parse(result.stdout).format, 'mp4')
   const probe = spawnSync('ffprobe', [
     '-v', 'error',

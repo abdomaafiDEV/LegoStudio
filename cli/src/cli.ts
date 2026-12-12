@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-import { readFile, writeFile, mkdir, access } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, access, mkdtemp, rm } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
 import {
   BRICK_LIBRARY, createMinifigureCharacter, createProject, parseProject, serializeProject,
   addBrick, moveBrick, setBrickMaterial, SCENE_TEMPLATES, validateScene, applySceneTemplate,
@@ -384,18 +385,22 @@ async function main() {
     const project = await load(file)
     const output = rest.find((arg) => arg.startsWith('--output='))?.slice(9) || 'scene.mp4'
     const frames = rest.find((arg) => arg.startsWith('--frames='))?.slice(9) || '24'
-    const temp = resolve(output, '..', '.lego-render-' + process.pid)
     const frameCount = Number(frames)
     if (!Number.isInteger(frameCount) || frameCount < 1 || frameCount > 600) fail('Frames must be an integer between 1 and 600', 4)
-    await renderFrames(project, temp, frameCount)
-    const fps = project.animationSettings.fps
-    const target = resolve(output)
-    const ffmpegArgs = ['-y', '-framerate', String(fps), '-i', resolve(temp, 'frame-%04d.ppm'), '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', target]
-    const audio = rest.find((arg) => arg.startsWith('--audio='))?.slice(8)
-    if (audio) ffmpegArgs.splice(-2, 0, '-i', resolve(audio), '-shortest', '-c:a', 'aac')
-    const ffmpeg = spawnSync('ffmpeg', ffmpegArgs, { encoding: 'utf8' })
-    if (ffmpeg.status !== 0) fail(ffmpeg.stderr || 'FFmpeg failed', 4)
-    out({ ok: true, path: target, format: 'mp4', audio: Boolean(audio) }, `Exported MP4: ${target}`)
+    const temp = await mkdtemp(join(tmpdir(), 'lego-studio-render-'))
+    try {
+      await renderFrames(project, temp, frameCount)
+      const fps = project.animationSettings.fps
+      const target = resolve(output)
+      const ffmpegArgs = ['-y', '-framerate', String(fps), '-i', resolve(temp, 'frame-%04d.ppm'), '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', target]
+      const audio = rest.find((arg) => arg.startsWith('--audio='))?.slice(8)
+      if (audio) ffmpegArgs.splice(-2, 0, '-i', resolve(audio), '-shortest', '-c:a', 'aac')
+      const ffmpeg = spawnSync('ffmpeg', ffmpegArgs, { encoding: 'utf8' })
+      if (ffmpeg.status !== 0) throw new Error(ffmpeg.stderr || 'FFmpeg failed')
+      out({ ok: true, path: target, format: 'mp4', audio: Boolean(audio) }, `Exported MP4: ${target}`)
+    } finally {
+      await rm(temp, { recursive: true, force: true })
+    }
     return
   }
 
