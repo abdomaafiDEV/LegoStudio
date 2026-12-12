@@ -152,10 +152,14 @@ jobs:
           "$hash  $(Split-Path -Leaf $file)" | Set-Content -NoNewline "$file.sha256"
       - name: Generate SHA-256 checksum
         if: runner.os == 'Linux'
-        run: sha256sum release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }} > release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }}.sha256
+        working-directory: release-artifacts
+        run: sha256sum lego-studio-${{ matrix.suffix }}${{ matrix.extension }} > lego-studio-${{ matrix.suffix }}${{ matrix.extension }}.sha256
       - name: Generate SHA-256 checksum
         if: runner.os == 'macOS'
-        run: shasum -a 256 release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }} > release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }}.sha256
+        working-directory: release-artifacts
+        run: shasum -a 256 lego-studio-${{ matrix.suffix }}${{ matrix.extension }} > lego-studio-${{ matrix.suffix }}${{ matrix.extension }}.sha256
+      - name: Verify standalone CLI checksum
+        run: node ./cli/scripts/verify-release-checksums.mjs ./release-artifacts 1
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.suffix }}
