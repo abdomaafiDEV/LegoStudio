@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { addBrick, removeBrick, moveBrick, setBrickMaterial, createProject, createMinifigureRig, parseProject, serializeProject, validateScene } from '@lego-studio/core'
 import { validateAnimation, createClip } from '@lego-studio/core/animation'
-import { assistProject, OfflineSceneAdapter } from '@lego-studio/core/ai'
+import { assistProject, OfflineSceneAdapter, OpenAICompatibleProvider } from '@lego-studio/core/ai'
 
 type Rpc = { jsonrpc: '2.0'; id?: string | number; method: string; params?: Record<string, unknown> }
 const tools = [
@@ -20,7 +20,7 @@ const tools = [
   { name: 'set_material', description: 'Set a brick color', inputSchema: { type: 'object', properties: { path: { type: 'string' }, brickId: { type: 'string' }, color: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' } }, required: ['path', 'brickId', 'color'] } },
   { name: 'create_animation', description: 'Create a reusable animation clip', inputSchema: { type: 'object', properties: { path: { type: 'string' }, name: { type: 'string' }, targetId: { type: 'string' } }, required: ['path', 'name', 'targetId'] } },
   { name: 'validate_animation', description: 'Validate animation tracks and targets', inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
-  { name: 'ai_assist', description: 'Apply an offline AI scene/camera/animation suggestion', inputSchema: { type: 'object', properties: { path: { type: 'string' }, prompt: { type: 'string' } }, required: ['path', 'prompt'] } },
+  { name: 'ai_assist', description: 'Apply an offline scene suggestion or use the configured OpenAI-compatible provider', inputSchema: { type: 'object', properties: { path: { type: 'string' }, prompt: { type: 'string' } }, required: ['path', 'prompt'] } },
   { name: 'render_video', description: 'Render a real FFmpeg MP4', inputSchema: { type: 'object', properties: { path: { type: 'string' }, output: { type: 'string' }, frames: { type: 'integer', minimum: 1, maximum: 600 } }, required: ['path', 'output'] } },
   { name: 'create_character', description: 'Create a reusable LEGO minifigure rig', inputSchema: { type: 'object', properties: { path: { type: 'string' }, name: { type: 'string' } }, required: ['path', 'name'] } },
   { name: 'set_camera', description: 'Update the active camera position and field of view', inputSchema: { type: 'object', properties: { path: { type: 'string' }, position: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 }, fov: { type: 'number', minimum: 10, maximum: 120 } }, required: ['path'] } },
@@ -135,7 +135,7 @@ async function execute(name: string, params: Record<string, unknown> = {}) {
   }
   if (name === 'ai_assist') {
     const path = String(params.path), project = await load(path)
-    const result = await assistProject(String(params.prompt ?? ''), project, new OfflineSceneAdapter())
+    const result = await assistProject(String(params.prompt ?? ''), project, getAIProvider())
     await writeFile(resolve(path), serializeProject(result.project), 'utf8')
     return { ok: result.ok, summary: result.summary, path: resolve(path) }
   }
@@ -152,13 +152,24 @@ async function execute(name: string, params: Record<string, unknown> = {}) {
 }
 
 const rl = createInterface({ input: process.stdin, terminal: false })
+function getAIProvider() {
+  const endpoint = process.env.LEGO_STUDIO_AI_BASE_URL
+  const model = process.env.LEGO_STUDIO_AI_MODEL
+  if (!endpoint || !model) return new OfflineSceneAdapter()
+  return new OpenAICompatibleProvider({
+    endpoint,
+    model,
+    apiKey: process.env.LEGO_STUDIO_AI_API_KEY,
+    stream: process.env.LEGO_STUDIO_AI_STREAM === 'true',
+  })
+}
 rl.on('line', async (line) => {
   if (!line.trim()) return
   let request: Rpc
   try { request = JSON.parse(line) } catch { process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }) + '\n'); return }
   try {
     let result: unknown
-    if (request.method === 'initialize') result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'lego-studio-mcp', version: '0.1.0-beta.2' } }
+    if (request.method === 'initialize') result = { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'lego-studio-mcp', version: '0.1.0-beta.3' } }
     else if (request.method === 'tools/list') result = { tools }
     else if (request.method === 'tools/call') {
       const name = String(request.params?.name ?? '')

@@ -1,6 +1,8 @@
-# LEGO Studio 0.1.0-beta.2
+# LEGO Studio
 
 An open-source, browser-first LEGO creation and animation studio.
+
+The latest published release is [v0.1.0-beta.2](https://github.com/abdomaafiDEV/LegoStudio/releases/tag/v0.1.0-beta.2). Beta.3 completion work is in progress and has not been released.
 
 ## Implemented in Beta Foundation
 
@@ -16,7 +18,8 @@ An open-source, browser-first LEGO creation and animation studio.
 - Basic timeline playback UI
 - Phase 5 FFmpeg frame rendering and H.264 MP4 export
 - MCP-compatible stdio tool server
-- Offline AI scene adapter interface and example plugin manifest
+- Offline scene assistance and configurable OpenAI-compatible remote AI adapters
+- Restricted-process plugin runtime with fail-closed Node permission controls
 - Shared `@lego-studio/core` project engine
 - `.lego` scenes, assets, materials, and animation data
 - Cross-interface project serialization
@@ -48,10 +51,25 @@ Files use a JSON-based `.lego` container with format `lego`, schema versions `1.
 
 ## Beta status
 
-Implemented: Web, Tauri Desktop shell, shared core, `.lego` 1.2 migration, Three.js scene editing, animation, FFmpeg MP4 rendering, offline AI assistance, MCP tools, and permissioned plugin runtime.
+Implemented: Web, Tauri Desktop shell, shared core, `.lego` 1.2 migration, Three.js scene editing, animation, FFmpeg MP4 rendering, offline and configurable remote AI assistance, MCP tools, and a restricted-process plugin runtime.
 
 Platform limits:
 - Windows MSI/NSIS, Linux AppImage/DEB/RPM, and macOS Apple-silicon DMG packages are built and verified through GitHub Actions.
-- Standalone native CLI binaries are not yet published; use the Node.js CLI installation.
+- Standalone native CLI binaries are not yet published; use the Node.js CLI installation until the new target builds pass CI.
+- The Intel macOS package and manual install/uninstall workflows are not yet verified.
 - Real FFmpeg rendering requires FFmpeg on `PATH`.
-- Remote AI providers are adapters, not mandatory services.
+- Remote AI is optional. Configure `LEGO_STUDIO_AI_BASE_URL`, `LEGO_STUDIO_AI_MODEL`, and optionally `LEGO_STUDIO_AI_API_KEY` in the process environment; credentials are not saved to project files.
+- The plugin worker applies Node's filesystem, network, child-process, environment, memory, and execution-time restrictions. This is defense-in-depth, not an OS security boundary; see [Security](SECURITY.md) and [Plugins](PLUGINS.md).
+
+## Remote AI (optional)
+
+The CLI can use any OpenAI-compatible chat-completions endpoint. The project and prompt are sent to that configured provider; leave the variables unset to use offline assistance:
+
+```powershell
+$env:LEGO_STUDIO_AI_BASE_URL = "https://api.example.com/v1"
+$env:LEGO_STUDIO_AI_MODEL = "your-model"
+$env:LEGO_STUDIO_AI_API_KEY = "your-key"
+node cli/dist/cli.js ai assist "Create a sunset scene" --file=scene.lego
+```
+
+Do not put API keys in `.lego` files, source control, or shared shell scripts. Prefer the operating system's secret store to populate the environment for interactive use.

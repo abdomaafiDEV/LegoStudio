@@ -2,13 +2,13 @@
 import { readFile, writeFile, mkdir, access } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { resolve, extname, join } from 'node:path'
+import { resolve } from 'node:path'
 import {
   BRICK_LIBRARY, createProject, parseProject, serializeProject,
   addBrick, moveBrick, setBrickMaterial, SCENE_TEMPLATES, validateScene, applySceneTemplate,
 } from '@lego-studio/core'
 import { evaluateAnimation, validateAnimation, createClip } from '@lego-studio/core/animation'
-import { assistProject, OfflineSceneAdapter } from '@lego-studio/core/ai'
+import { assistProject, OfflineSceneAdapter, OpenAICompatibleProvider } from '@lego-studio/core/ai'
 
 const args = process.argv.slice(2)
 const json = args.includes('--json')
@@ -27,15 +27,55 @@ function fail(message: string, code = 1): never {
 async function exists(path: string) {
   try { await access(path, constants.F_OK); return true } catch { return false }
 }
+function getAIProvider() {
+  const endpoint = process.env.LEGO_STUDIO_AI_BASE_URL
+  const model = process.env.LEGO_STUDIO_AI_MODEL
+  if (!endpoint || !model) return new OfflineSceneAdapter()
+  return new OpenAICompatibleProvider({
+    endpoint,
+    model,
+    apiKey: process.env.LEGO_STUDIO_AI_API_KEY,
+    stream: process.env.LEGO_STUDIO_AI_STREAM === 'true',
+  })
+}
 async function load(path: string) {
   try { return parseProject(await readFile(resolve(path), 'utf8')) }
   catch (error) { fail(error instanceof Error ? error.message : `Cannot read ${path}`, 2) }
 }
 
+async function renderFrames(project: ReturnType<typeof parseProject>, output: string, frameCount: number) {
+  await mkdir(resolve(output), { recursive: true })
+  const width = project.renderSettings.width > 1280 ? 1280 : project.renderSettings.width
+  const height = project.renderSettings.height > 720 ? 720 : project.renderSettings.height
+  for (let frame = 0; frame < frameCount; frame++) {
+    const pixels = Buffer.alloc(width * height * 3)
+    const background = project.environment.background.match(/^#[0-9a-f]{6}$/i) ? project.environment.background : '#17191d'
+    const r = parseInt(background.slice(1, 3), 16), g = parseInt(background.slice(3, 5), 16), b = parseInt(background.slice(5, 7), 16)
+    for (let i = 0; i < pixels.length; i += 3) { pixels[i] = r; pixels[i + 1] = g; pixels[i + 2] = b }
+    project.bricks.forEach((brick, index) => {
+      const bx = Math.round(width / 2 + (brick.position[0] + index * 0.02) * width / 24)
+      const by = Math.round(height * 0.75 - brick.position[1] * height / 10)
+      const bw = Math.max(8, Math.round(brick.size[0] * width / 24))
+      const bh = Math.max(6, Math.round(brick.size[1] * height / 18))
+      const color = brick.color.match(/^#[0-9a-f]{6}$/i) ? brick.color : '#e53935'
+      const cr = parseInt(color.slice(1, 3), 16), cg = parseInt(color.slice(3, 5), 16), cb = parseInt(color.slice(5, 7), 16)
+      for (let y = Math.max(0, by - bh); y < Math.min(height, by); y++) {
+        for (let x = Math.max(0, bx - bw / 2); x < Math.min(width, bx + bw / 2); x++) {
+          const i = (y * width + x) * 3
+          pixels[i] = cr; pixels[i + 1] = cg; pixels[i + 2] = cb
+        }
+      }
+    })
+    const ppmHeader = `P6\n${width} ${height}\n255\n`
+    await writeFile(resolve(output, `frame-${String(frame).padStart(4, '0')}.ppm`), Buffer.concat([Buffer.from(ppmHeader), pixels]))
+  }
+  return { path: resolve(output), frames: frameCount, width, height }
+}
+
 async function main() {
   if (!command || command === 'help' || command === '--help') {
-    out({ commands: ['init', 'open', 'inspect', 'validate', 'export', 'bricks', 'project', 'doctor'] },
-      'lego-studio commands: init, open, inspect, validate, export, bricks list/search, project info, doctor')
+    out({ commands: ['init', 'open', 'inspect', 'validate', 'export', 'bricks', 'project', 'scene', 'animation', 'render', 'video', 'ai', 'plugin', 'doctor'] },
+      'lego-studio commands: init, open, inspect, validate, export, bricks list/search, project info, scene, animation, render, video, ai, plugin, doctor')
     return
   }
 
@@ -234,32 +274,8 @@ async function main() {
     const output = rest.find((arg) => arg.startsWith('--output='))?.slice(9) || 'render'
     const frameCount = Number(rest.find((arg) => arg.startsWith('--frames='))?.slice(9) || 24)
     if (!Number.isInteger(frameCount) || frameCount < 1 || frameCount > 600) fail('Frames must be an integer between 1 and 600', 4)
-    await mkdir(resolve(output), { recursive: true })
-    const width = project.renderSettings.width > 1280 ? 1280 : project.renderSettings.width
-    const height = project.renderSettings.height > 720 ? 720 : project.renderSettings.height
-    for (let frame = 0; frame < frameCount; frame++) {
-      const pixels = Buffer.alloc(width * height * 3)
-      const background = project.environment.background.match(/^#[0-9a-f]{6}$/i) ? project.environment.background : '#17191d'
-      const r = parseInt(background.slice(1, 3), 16), g = parseInt(background.slice(3, 5), 16), b = parseInt(background.slice(5, 7), 16)
-      for (let i = 0; i < pixels.length; i += 3) { pixels[i] = r; pixels[i + 1] = g; pixels[i + 2] = b }
-      project.bricks.forEach((brick, index) => {
-        const bx = Math.round(width / 2 + (brick.position[0] + index * 0.02) * width / 24)
-        const by = Math.round(height * 0.75 - brick.position[1] * height / 10)
-        const bw = Math.max(8, Math.round(brick.size[0] * width / 24))
-        const bh = Math.max(6, Math.round(brick.size[1] * height / 18))
-        const color = brick.color.match(/^#[0-9a-f]{6}$/i) ? brick.color : '#e53935'
-        const cr = parseInt(color.slice(1, 3), 16), cg = parseInt(color.slice(3, 5), 16), cb = parseInt(color.slice(5, 7), 16)
-        for (let y = Math.max(0, by - bh); y < Math.min(height, by); y++) {
-          for (let x = Math.max(0, bx - bw / 2); x < Math.min(width, bx + bw / 2); x++) {
-            const i = (y * width + x) * 3
-            pixels[i] = cr; pixels[i + 1] = cg; pixels[i + 2] = cb
-          }
-        }
-      })
-      const ppmHeader = `P6\n${width} ${height}\n255\n`
-      await writeFile(resolve(output, `frame-${String(frame).padStart(4, '0')}.ppm`), Buffer.concat([Buffer.from(ppmHeader), pixels]))
-    }
-    out({ ok: true, path: resolve(output), frames: frameCount, width, height }, `Rendered ${frameCount} frame(s) to ${resolve(output)} (PPM)`)
+    const result = await renderFrames(project, output, frameCount)
+    out({ ok: true, ...result }, `Rendered ${frameCount} frame(s) to ${resolve(output)} (PPM)`)
     return
   }
 
@@ -270,11 +286,9 @@ async function main() {
     const output = rest.find((arg) => arg.startsWith('--output='))?.slice(9) || 'scene.mp4'
     const frames = rest.find((arg) => arg.startsWith('--frames='))?.slice(9) || '24'
     const temp = resolve(output, '..', '.lego-render-' + process.pid)
-    await mkdir(temp, { recursive: true })
-    const renderArgs = ['render', file, '--output=' + temp, '--frames=' + frames]
-    const cliEntry = await exists(resolve('dist/cli.js')) ? resolve('dist/cli.js') : resolve('cli/dist/cli.js')
-    const rendered = spawnSync(process.execPath, [cliEntry, ...renderArgs], { encoding: 'utf8' })
-    if (rendered.status !== 0) fail(rendered.stderr || 'Frame rendering failed', 4)
+    const frameCount = Number(frames)
+    if (!Number.isInteger(frameCount) || frameCount < 1 || frameCount > 600) fail('Frames must be an integer between 1 and 600', 4)
+    await renderFrames(project, temp, frameCount)
     const fps = project.animationSettings.fps
     const target = resolve(output)
     const ffmpegArgs = ['-y', '-framerate', String(fps), '-i', resolve(temp, 'frame-%04d.ppm'), '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', target]
@@ -292,13 +306,20 @@ async function main() {
       const prompt = rest.filter((arg) => !arg.startsWith('--')).join(' ')
       if (!file || !prompt) fail('Usage: lego-studio ai assist "Create a sunset medieval village" --file=project.lego')
       const project = await load(file)
-      const result = await assistProject(prompt, project, new OfflineSceneAdapter())
+      const result = await assistProject(prompt, project, getAIProvider())
       await writeFile(resolve(file), serializeProject(result.project), 'utf8')
       out({ ok: result.ok, summary: result.summary, path: resolve(file) }, `${result.summary}\nSaved: ${resolve(file)}`)
       return
     }
     if (subcommand === 'status') {
-      out({ provider: 'offline-scenes', configured: true, remoteRequired: false }, 'Offline Scene Templates: available')
+      const remoteConfigured = Boolean(process.env.LEGO_STUDIO_AI_BASE_URL && process.env.LEGO_STUDIO_AI_MODEL)
+      out({
+        provider: remoteConfigured ? 'openai-compatible' : 'offline-scenes',
+        configured: true,
+        remoteConfigured,
+        apiKeyConfigured: Boolean(process.env.LEGO_STUDIO_AI_API_KEY),
+        remoteRequired: false,
+      }, remoteConfigured ? 'Remote AI provider configured; offline assistance remains available' : 'Offline Scene Templates: available (remote provider not configured)')
       return
     }
     fail('Usage: lego-studio ai assist "prompt" --file=project.lego | lego-studio ai status')

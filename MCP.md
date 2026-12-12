@@ -28,3 +28,5 @@ node mcp/dist/server.js
 - `add_keyframe`
 
 Messages use MCP-style `initialize`, `tools/list`, `tools/call`, and `ping` methods.
+
+`ai_assist` uses offline scene templates by default. To use the optional OpenAI-compatible provider, set `LEGO_STUDIO_AI_BASE_URL`, `LEGO_STUDIO_AI_MODEL`, and optionally `LEGO_STUDIO_AI_API_KEY` in the server process environment before launching it. The project and prompt are sent to that endpoint; credentials are not stored in `.lego` files. See [Security](SECURITY.md).

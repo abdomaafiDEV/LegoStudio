@@ -3,8 +3,12 @@ name: LEGO Studio Beta QA
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   quality:
@@ -78,3 +82,120 @@ jobs:
         with:
           name: macos-beta
           path: desktop/src-tauri/target/release/bundle/
+
+  macos-intel-desktop:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build --workspace=lego-studio-desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-intel-beta
+          path: desktop/src-tauri/target/release/bundle/
+
+  cli-binaries:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: bun-windows-x64
+            suffix: windows-x64
+            extension: .exe
+          - runner: ubuntu-latest
+            target: bun-linux-x64
+            suffix: linux-x64
+            extension: ''
+          - runner: ubuntu-24.04-arm
+            target: bun-linux-arm64
+            suffix: linux-arm64
+            extension: ''
+          - runner: macos-15-intel
+            target: bun-darwin-x64
+            suffix: macos-x64
+            extension: ''
+          - runner: macos-latest
+            target: bun-darwin-arm64
+            suffix: macos-arm64
+            extension: ''
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: npm ci
+      - run: npm run build --workspace=@lego-studio/core
+      - run: |
+          node -e "require('node:fs').mkdirSync('release-artifacts', { recursive: true })"
+      - name: Compile standalone CLI
+        run: bun build ./cli/src/cli.ts --compile --target=${{ matrix.target }} --outfile=release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }}
+      - name: Smoke test standalone CLI
+        run: node ./cli/scripts/binary-smoke.mjs ./release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }}
+      - name: Generate SHA-256 checksum
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $file = "release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }}"
+          $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
+          "$hash  $(Split-Path -Leaf $file)" | Set-Content -NoNewline "$file.sha256"
+      - name: Generate SHA-256 checksum
+        if: runner.os == 'Linux'
+        run: sha256sum release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }} > release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }}.sha256
+      - name: Generate SHA-256 checksum
+        if: runner.os == 'macOS'
+        run: shasum -a 256 release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }} > release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }}.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.suffix }}
+          path: release-artifacts/lego-studio-${{ matrix.suffix }}${{ matrix.extension }}*
+          if-no-files-found: error
+
+  publish-beta3:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.0-beta.3' && vars.BETA3_MANUAL_ACCEPTANCE_VERIFIED == 'true' && vars.BETA3_OS_SANDBOX_VERIFIED == 'true'
+    needs: [quality, windows-desktop, linux-desktop, macos-desktop, macos-intel-desktop, cli-binaries]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+      - name: Verify published CLI checksums
+        run: node ./cli/scripts/verify-release-checksums.mjs ./release-artifacts
+      - name: Include demo files
+        run: cp examples/beta-demo.lego examples/beta-demo.mp4 release-artifacts/
+      - name: Create verified beta release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > release-notes.md <<'EOF'
+          LEGO Studio v0.1.0-beta.3
+
+          This prerelease is created only after the quality suite, all desktop package builds, and standalone CLI smoke tests pass on their target runners.
+
+          Includes Windows, Linux x64/ARM64, macOS Intel x64/Apple silicon packages where produced, CLI executables with SHA-256 checksums, and the sample project/video.
+
+          Plugin execution uses a restricted Node.js process and is not an OS-level sandbox. Full manual installation and physical-device acceptance remain separate from CI build verification.
+          EOF
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "LEGO Studio $GITHUB_REF_NAME" --draft --prerelease --notes-file release-notes.md
+          mapfile -d '' assets < <(find release-artifacts -type f -print0)
+          test "${#assets[@]}" -gt 0
+          gh release upload "$GITHUB_REF_NAME" "${assets[@]}"
+          expected="${#assets[@]}"
+          actual="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets | length')"
+          test "$actual" -eq "$expected"
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .id)"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false
