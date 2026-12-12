@@ -19,6 +19,7 @@ CI package builds and CLI smoke tests do not count as installation or GUI accept
 - GitHub Actions run [48986458193](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48986458193), commit `e17ddbff8f1cc68b48e27c08d34ed6e7c3036ee9`, completed successfully on 2026-12-12.
 - The run passed quality checks and desktop package builds on Windows, Linux, Apple silicon macOS, and Intel macOS (`macos-15-intel`). Standalone CLI build jobs passed for Windows x64, Linux x64/ARM64, and macOS x64/ARM64.
 - Follow-up runs [48987842540](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48987842540) at `5a332159712f32d393daea9e8faafa2aad3b19ce` and [48988140220](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48988140220) at `aa485ec2b4a947b3703dcda8455d229007cdb1a4` also completed successfully; all quality, desktop, and five CLI target jobs passed. The publish job was skipped in both runs because release gates were unset.
+- Run [48993416947](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48993416947) for commit `54d4804ed0e105ce1bf151d60da7cb6fc883e185` completed successfully. Quality, Windows/Linux/macOS desktop builds, Intel macOS desktop, and all five CLI target jobs passed; `publish-beta3` was skipped because release gates remain unset.
 - These are CI build results only. They do not establish GUI installation, hardware testing, complete CLI binary runtime testing on every target, or the end-to-end manual acceptance listed below. The release publication job was skipped because the manual acceptance and OS-plugin-isolation release gates remain unmet.
 
 ## Local Beta.3 Windows package build
@@ -28,6 +29,12 @@ CI package builds and CLI smoke tests do not count as installation or GUI accept
 - An earlier NSIS build was installed successfully side-by-side at `%LOCALAPPDATA%\LEGO Studio Beta3 Validation`, and its `lego-studio.exe` launched to the editor workspace. No prior installation was removed or overwritten.
 - Manual editing was attempted in that installed build, but clicking the viewport did not add a brick; the scene tree remained empty. The cause is not confirmed. Source inspection found that the raycaster included all scene objects, so the source now limits hits to the ground and brick objects; web tests (4 passed), lint, and production build pass after the change. This defensive change has not yet been verified in an updated installed package, and scene placement/save/reopen/render acceptance remains NOT VERIFIED.
 - Package generation and launch of the earlier build are verified, but a successful GUI editing workflow and installation of the latest rebuilt package are not.
+
+## Web viewport smoke test (not full acceptance)
+
+- Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300. Local Vite development server and Playwright browser.
+- Started with an empty project and clicked the 3D viewport with the default Brick 2 × 4 selected. The scene tree displayed one brick; after the autosave delay, `lego-studio-autosave` contained a valid `lego` v1.2 project with one `Brick 2 × 4` at `[-2, 0.36, -3]`.
+- This verifies Web viewport placement and browser-local autosave for one brick after the hit-target change. It does not verify export/download, close-and-reopen, the installed desktop package, minifigure animation, or full project compatibility.
 
 ## Local development install observation (not a Beta.3 acceptance pass)
 
