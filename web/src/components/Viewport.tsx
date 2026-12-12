@@ -77,7 +77,10 @@ export function Viewport({ bricks, selectedId, onPlace, onSelect, tool, environm
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
-      const hit = raycaster.intersectObjects(scene.children, true)[0]
+      const targets: THREE.Object3D[] = [...brickObjects.current.values()]
+      const ground = scene.getObjectByName('ground')
+      if (ground) targets.push(ground)
+      const hit = raycaster.intersectObjects(targets, true)[0]
       if (!hit) return
 
       const brickMesh = hit.object.userData.brickId

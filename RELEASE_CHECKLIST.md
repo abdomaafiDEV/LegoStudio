@@ -18,13 +18,16 @@ CI package builds and CLI smoke tests do not count as installation or GUI accept
 
 - GitHub Actions run [48986458193](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48986458193), commit `e17ddbff8f1cc68b48e27c08d34ed6e7c3036ee9`, completed successfully on 2026-12-12.
 - The run passed quality checks and desktop package builds on Windows, Linux, Apple silicon macOS, and Intel macOS (`macos-15-intel`). Standalone CLI build jobs passed for Windows x64, Linux x64/ARM64, and macOS x64/ARM64.
+- Follow-up runs [48987842540](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48987842540) at `5a332159712f32d393daea9e8faafa2aad3b19ce` and [48988140220](https://github.com/abdomaafiDEV/LegoStudio/actions/runs/48988140220) at `aa485ec2b4a947b3703dcda8455d229007cdb1a4` also completed successfully; all quality, desktop, and five CLI target jobs passed. The publish job was skipped in both runs because release gates were unset.
 - These are CI build results only. They do not establish GUI installation, hardware testing, complete CLI binary runtime testing on every target, or the end-to-end manual acceptance listed below. The release publication job was skipped because the manual acceptance and OS-plugin-isolation release gates remain unmet.
 
 ## Local Beta.3 Windows package build
 
 - Date: 2026-12-12. Host: Windows 11 Pro x64, version 10.0.26300.
-- `npm run build --workspace=lego-studio-desktop` completed successfully using desktop bundle version `0.1.0-3`, producing `LEGO Studio_0.1.0-3_x64_en-US.msi` (2.34 MiB, SHA-256 `3E84D5CBEBEA37AB165214274AA39AEA3FA62544A2651385D9946AB6F68A5327`) and `LEGO Studio_0.1.0-3_x64-setup.exe` (1.67 MiB, SHA-256 `C1AD02E6F15055F6DF28AD041D6CE429A2F3C966FF97CCC2BF442AC5854AA8C8`).
-- Package generation is verified; installation and use of these exact Beta.3 packages are not. An attempt to launch the Beta.3 NSIS installer was interrupted by active user input and no install result was recorded.
+- `npm run build --workspace=lego-studio-desktop` completed successfully using desktop bundle version `0.1.0-3`, producing `LEGO Studio_0.1.0-3_x64_en-US.msi` (2.34 MiB, SHA-256 `69921DC976B9C0E4C4E7C1A2E5EB31E836700B2F38E35A39EE3867BFAF1937C5`) and `LEGO Studio_0.1.0-3_x64-setup.exe` (1.67 MiB, SHA-256 `6BB4E496C7145E74D82320D95961F47B5DCEDBE7C42745F69CF74943FF8A3196`). This rebuild includes the current viewport hit-target change. The optimized Rust build took 32m57s; package generation succeeded.
+- An earlier NSIS build was installed successfully side-by-side at `%LOCALAPPDATA%\LEGO Studio Beta3 Validation`, and its `lego-studio.exe` launched to the editor workspace. No prior installation was removed or overwritten.
+- Manual editing was attempted in that installed build, but clicking the viewport did not add a brick; the scene tree remained empty. The cause is not confirmed. Source inspection found that the raycaster included all scene objects, so the source now limits hits to the ground and brick objects; web tests (4 passed), lint, and production build pass after the change. This defensive change has not yet been verified in an updated installed package, and scene placement/save/reopen/render acceptance remains NOT VERIFIED.
+- Package generation and launch of the earlier build are verified, but a successful GUI editing workflow and installation of the latest rebuilt package are not.
 
 ## Local development install observation (not a Beta.3 acceptance pass)
 
