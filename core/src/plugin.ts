@@ -170,6 +170,9 @@ export async function loadPlugin(directory: string, contextPermissions: string[]
     closed = true
     failPending(new Error(`Isolated plugin process exited unexpectedly (${code ?? 'unknown status'})`))
   })
+  child.stdin.on('error', (error) => {
+    if (!closed) failPending(new Error(`Could not send input to isolated plugin process: ${error.message}`))
+  })
   child.stderr.on('data', () => {})
   child.stdout.setEncoding('utf8')
   child.stdout.on('data', (chunk: string) => {
