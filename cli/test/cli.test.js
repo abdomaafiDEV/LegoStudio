@@ -151,6 +151,12 @@ test('CLI renders a real MP4 frame sequence', async () => {
   const frameHashes = frames.stdout.split(/\r?\n/).filter((line) => line && !line.startsWith('#')).map((line) => line.split(',').at(-1).trim())
   assert.equal(frameHashes.length, 6)
   assert.ok(new Set(frameHashes).size > 1, 'animated character should produce distinct video frames')
+  const frameDir = join(dir, 'frames')
+  assert.equal(run('render', file, '--output=' + frameDir, '--frames=1', '--json').status, 0)
+  const ppm = await readFile(join(frameDir, 'frame-0000.ppm'))
+  const headerEnd = ppm.indexOf(Buffer.from('\n255\n')) + 5
+  const brickPixel = headerEnd + (450 * 1280 + 640) * 3
+  assert.deepEqual([...ppm.subarray(brickPixel, brickPixel + 3)], [0xe5, 0x39, 0x35])
   await rm(dir, { recursive: true, force: true })
 })
 

@@ -61,8 +61,10 @@ async function renderFrames(project: ReturnType<typeof parseProject>, output: st
       const bh = Math.max(6, Math.round(brick.size[1] * height / 18))
       const color = brick.color.match(/^#[0-9a-f]{6}$/i) ? brick.color : '#e53935'
       const cr = parseInt(color.slice(1, 3), 16), cg = parseInt(color.slice(3, 5), 16), cb = parseInt(color.slice(5, 7), 16)
-      for (let y = Math.max(0, by - bh); y < Math.min(height, by); y++) {
-        for (let x = Math.max(0, bx - bw / 2); x < Math.min(width, bx + bw / 2); x++) {
+      const left = Math.max(0, Math.floor(bx - bw / 2)), right = Math.min(width, Math.ceil(bx + bw / 2))
+      const top = Math.max(0, Math.floor(by - bh)), bottom = Math.min(height, Math.ceil(by))
+      for (let y = top; y < bottom; y++) {
+        for (let x = left; x < right; x++) {
           const i = (y * width + x) * 3
           pixels[i] = cr; pixels[i + 1] = cg; pixels[i + 2] = cb
         }
