@@ -258,10 +258,17 @@ export function Viewport({ bricks, characters, selectedId, onPlace, onSelect, to
 
       character.rig.bones.forEach((bone) => {
         const joint = new THREE.Group()
-        joint.position.set(...bone.position)
+        const parentBone = character.rig.bones.find((candidate) => candidate.id === bone.parentId)
+        joint.position.set(
+          bone.position[0] - (parentBone?.position[0] ?? 0),
+          bone.position[1] - (parentBone?.position[1] ?? 0),
+          bone.position[2] - (parentBone?.position[2] ?? 0),
+        )
         joint.rotation.set(...bone.rotation)
         joint.userData.characterBoneId = bone.id
-        root.add(joint)
+        const parent = bone.parentId ? bones.get(bone.parentId) : undefined
+        const parentGroup = parent ?? root
+        parentGroup.add(joint)
         bones.set(bone.id, joint)
 
         const addPart = (geometry: THREE.BufferGeometry, color: string, position: [number, number, number]) => {
